@@ -1,0 +1,83 @@
+﻿@model DashboardSummary
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-label">Projects</div>
+            <div class="stat-value">@Model.ProjectCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-label">Analyses</div>
+            <div class="stat-value">@Model.AnalysisRunCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-label">Components</div>
+            <div class="stat-value">@Model.ComponentCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-label">Vulnerabilities</div>
+            <div class="stat-value">@Model.VulnerabilityCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-label">Findings</div>
+            <div class="stat-value">@Model.FindingCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-label">Unverified</div>
+            <div class="stat-value">@Model.UnverifiedFindingCount</div>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
+    <h2 class="h6 mb-3">Recent analyses</h2>
+
+    @if (Model.RecentAnalyses.Count == 0)
+    {
+        <div class="text-center text-muted py-4">
+            <p class="mb-1 fw-semibold">No analyses yet.</p>
+            <p class="mb-0 small">Once SBOM upload is available, each uploaded CycloneDX file will appear here.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Project</th>
+                        <th>SBOM file</th>
+                        <th>Status</th>
+                        <th class="text-end">Components</th>
+                        <th>Started (UTC)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var run in Model.RecentAnalyses)
+                    {
+                        <tr>
+                            <td>@run.ProjectName</td>
+                            <td>@(run.SbomFileName ?? "—")</td>
+                            <td>@run.Status</td>
+                            <td class="text-end">@run.ComponentCount</td>
+                            <td>@run.StartedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

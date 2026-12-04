@@ -1,0 +1,194 @@
+/* ===== Dependency Security Analyzer - base layout ===== */
+
+:root {
+  --app-sidebar-width: 240px;
+  --app-sidebar-bg: #0f172a;
+  --app-sidebar-text: #cbd5e1;
+  --app-sidebar-muted: #64748b;
+  --app-accent: #38bdf8;
+  --app-bg: #f1f5f9;
+}
+
+html {
+  font-size: 15px;
+}
+
+body {
+  background: var(--app-bg);
+  color: #0f172a;
+}
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ----- Sidebar ----- */
+
+.app-sidebar {
+  width: var(--app-sidebar-width);
+  flex-shrink: 0;
+  background: var(--app-sidebar-bg);
+  color: var(--app-sidebar-text);
+  padding: 1.25rem 0.75rem;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.5rem 1.25rem;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.app-brand:hover {
+  color: #fff;
+}
+
+.app-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.5rem;
+  background: var(--app-accent);
+  color: var(--app-sidebar-bg);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.app-brand-text {
+  font-size: 0.9rem;
+}
+
+.app-nav .nav-link {
+  color: var(--app-sidebar-text);
+  border-radius: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.app-nav .nav-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.app-nav .nav-link.active {
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--app-accent);
+  font-weight: 600;
+}
+
+.app-nav .nav-link.disabled {
+  color: var(--app-sidebar-muted);
+}
+
+.app-nav-section {
+  list-style: none;
+  margin: 1rem 0 0.25rem;
+  padding: 0 0.75rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--app-sidebar-muted);
+}
+
+.badge-soon {
+  font-size: 0.65rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--app-sidebar-muted);
+  border-radius: 1rem;
+}
+
+/* ----- Main area ----- */
+
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app-topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.app-page-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.app-content {
+  flex: 1;
+  padding: 1.5rem;
+}
+
+.app-footer {
+  padding: 0.75rem 1.5rem;
+  font-size: 0.8rem;
+  color: #64748b;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
+}
+
+/* ----- Dashboard cards ----- */
+
+.stat-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.6rem;
+  padding: 1rem 1.25rem;
+  height: 100%;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stat-value {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.6rem;
+  padding: 1.25rem;
+}
+
+/* ----- Responsive: sidebar becomes a toggleable panel on small screens ----- */
+
+@media (max-width: 991.98px) {
+  .app-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 1040;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .app-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .app-content {
+    padding: 1rem;
+  }
+}

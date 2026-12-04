@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DependencySecurityAnalyzer.Web/DependencySecurityAnalyzer.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DependencySecurityAnalyzer.Tests/DependencySecurityAnalyzer.Tests.csproj" />
+  </Folder>
+</Solution>

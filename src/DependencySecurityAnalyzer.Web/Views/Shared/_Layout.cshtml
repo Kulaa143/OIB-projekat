@@ -1,0 +1,63 @@
+﻿@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Dependency Security Analyzer</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-shell">
+        <nav class="app-sidebar" id="appSidebar" aria-label="Main navigation">
+            <a class="app-brand" asp-controller="Home" asp-action="Index">
+                <span class="app-brand-mark">DSA</span>
+                <span class="app-brand-text">Dependency<br />Security Analyzer</span>
+            </a>
+
+            <ul class="nav flex-column app-nav">
+                <li class="nav-item">
+                    <a class="nav-link @(currentController == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index">Dashboard</a>
+                </li>
+
+                @* Pages below are planned for later development days. They are shown as disabled
+                   so the final structure is visible, but nothing fake is displayed. *@
+                <li class="app-nav-section">Analysis</li>
+                <li class="nav-item"><span class="nav-link disabled">Projects <span class="badge-soon">soon</span></span></li>
+                <li class="nav-item"><span class="nav-link disabled">SBOM Upload <span class="badge-soon">soon</span></span></li>
+                <li class="nav-item"><span class="nav-link disabled">Components <span class="badge-soon">soon</span></span></li>
+                <li class="nav-item"><span class="nav-link disabled">Dependency Graph <span class="badge-soon">soon</span></span></li>
+
+                <li class="app-nav-section">Security</li>
+                <li class="nav-item"><span class="nav-link disabled">Vulnerabilities <span class="badge-soon">soon</span></span></li>
+                <li class="nav-item"><span class="nav-link disabled">Recommendations <span class="badge-soon">soon</span></span></li>
+                <li class="nav-item"><span class="nav-link disabled">Analysis History <span class="badge-soon">soon</span></span></li>
+            </ul>
+        </nav>
+
+        <div class="app-main">
+            <header class="app-topbar">
+                <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" id="sidebarToggle"
+                        aria-controls="appSidebar" aria-expanded="false">Menu</button>
+                <h1 class="app-page-title">@ViewData["Title"]</h1>
+            </header>
+
+            <main role="main" class="app-content">
+                @RenderBody()
+            </main>
+
+            <footer class="app-footer">
+                Dependency Security Analyzer &middot; Exposure values are graph-based estimates, not proof of code reachability.
+            </footer>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

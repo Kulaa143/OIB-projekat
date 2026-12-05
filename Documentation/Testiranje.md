@@ -93,3 +93,4 @@ Testovi koriste fajlove iz foldera `Samples/`. Test projekat ih kopira pored tes
 |---|---|---|
 | 2026-12-04 | `dotnet test` | **12 prošlo, 0 palo, 0 preskočeno** |
 | 2026-12-05 | `dotnet test` | **93 prošlo, 0 palo, 0 preskočeno** (Dan 1: 12, Dan 2: 81) |
+| 2026-12-05 | `dotnet test DependencySecurityAnalyzer.sln` posle migracije na .NET 8 | **93 prošlo, 0 palo, 0 preskočeno** (net8.0) |

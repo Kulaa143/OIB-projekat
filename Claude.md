@@ -38,7 +38,7 @@ Build a local web application that:
 Use:
 
 - C#
-- .NET 10 LTS
+- .NET 8 LTS
 - ASP.NET Core MVC
 - Entity Framework Core
 - SQLite

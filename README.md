@@ -10,15 +10,15 @@ Aplikacija učitava CycloneDX JSON SBOM dokument, gradi graf direktnih i tranzit
 
 ## Tehnologije
 
-- C# / .NET 10 / ASP.NET Core MVC
-- Entity Framework Core 10 + SQLite
+- C# / .NET 8 (LTS) / ASP.NET Core MVC
+- Entity Framework Core 8 + SQLite
 - Bootstrap 5, JavaScript (kasnije Chart.js i Cytoscape.js)
 - xUnit za automatske testove
 
 ## Preduslovi
 
-- .NET 10 SDK (provera: `dotnet --list-sdks` mora da prikaže `10.0.x`)
-- Visual Studio 2026, VS Code / Cursor sa C# ekstenzijom, ili samo komandna linija. **Visual Studio 2022 ne podržava .NET 10.**
+- .NET 8 SDK (provera: `dotnet --list-sdks` mora da prikaže `8.0.x`). Fajl `global.json` u korenu projekta bira .NET 8 SDK; ako on nije instaliran, `dotnet` prijavljuje jasnu grešku.
+- Visual Studio 2022 (17.8 ili noviji), VS Code / Cursor sa C# ekstenzijom, ili samo komandna linija.
 
 ## Pokretanje
 
@@ -28,6 +28,8 @@ Iz korena projekta:
 dotnet tool restore
 dotnet run --project src/DependencySecurityAnalyzer.Web --launch-profile http
 ```
+
+U Visual Studio-u otvori `DependencySecurityAnalyzer.sln`, izaberi profil **http** i pritisni **F5**.
 
 Zatim otvori `http://localhost:5062`.
 

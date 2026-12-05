@@ -24,6 +24,21 @@ public class HomeController : Controller
         return View(summary);
     }
 
+    /// <summary>Shown for HTTP error status codes (e.g. 404 Not Found, 413 Payload Too Large).</summary>
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult Status(int code)
+    {
+        ViewData["StatusCode"] = code;
+        ViewData["StatusMessage"] = code switch
+        {
+            400 => "The request could not be processed. If you were uploading a file, it may be too large or malformed.",
+            404 => "The requested page was not found.",
+            413 => "The uploaded file is too large.",
+            _ => "The request could not be completed."
+        };
+        return View();
+    }
+
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
     {

@@ -1,0 +1,8 @@
+{
+  "name": "demo-package",
+  "version": "1.0.0",
+  "description": "SAMPLE DATA - a package.json file, valid JSON but not an SBOM",
+  "dependencies": {
+    "lodash": "4.17.20"
+  }
+}

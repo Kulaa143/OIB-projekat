@@ -1,0 +1,9 @@
+@{
+    ViewData["Title"] = "Error";
+}
+
+<div class="panel">
+    <h2 class="h5 text-danger">Error @ViewData["StatusCode"]</h2>
+    <p class="mb-3">@ViewData["StatusMessage"]</p>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="Home" asp-action="Index">Back to dashboard</a>
+</div>

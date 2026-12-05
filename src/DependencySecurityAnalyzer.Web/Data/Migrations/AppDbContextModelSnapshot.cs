@@ -67,7 +67,7 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
 
                     b.Property<string>("BomRef")
                         .IsRequired()
-                        .HasMaxLength(500)
+                        .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("Depth")
@@ -87,6 +87,10 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
 
                     b.Property<string>("Purl")
                         .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Version")

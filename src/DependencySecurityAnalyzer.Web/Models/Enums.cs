@@ -8,7 +8,10 @@ public enum AnalysisStatus
     Pending = 0,
     Running = 1,
     Completed = 2,
-    Failed = 3
+    Failed = 3,
+
+    /// <summary>The SBOM was parsed and its components saved; graph and vulnerability analysis have not run yet.</summary>
+    Imported = 4
 }
 
 /// <summary>

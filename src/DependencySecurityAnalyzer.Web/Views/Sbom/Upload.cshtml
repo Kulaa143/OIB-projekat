@@ -1,0 +1,73 @@
+@model SbomUploadViewModel
+@{
+    ViewData["Title"] = "SBOM Upload";
+    var maxMb = Model.MaxFileSizeBytes / (1024.0 * 1024.0);
+}
+
+<div class="row">
+    <div class="col-lg-8 col-xl-6">
+        <div class="panel">
+            <h2 class="h6 mb-1">Import a CycloneDX SBOM</h2>
+            <p class="text-muted small mb-3">
+                Supported format: CycloneDX JSON, specification version @string.Join(", ", Model.SupportedVersions).
+                Maximum file size: @maxMb.ToString("0.#") MB.
+                The file is read as data only. It is never stored on disk or executed.
+            </p>
+
+            @if (Model.Errors.Count > 0)
+            {
+                <div class="alert alert-danger" role="alert">
+                    <strong>The SBOM could not be imported.</strong>
+                    <ul class="mb-0 mt-1">
+                        @foreach (var error in Model.Errors)
+                        {
+                            <li>@error</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <form asp-controller="Sbom" asp-action="Upload" method="post" enctype="multipart/form-data" id="sbomUploadForm"
+                  data-max-bytes="@Model.MaxFileSizeBytes">
+                <div class="mb-3">
+                    <label for="projectName" class="form-label">Project name</label>
+                    <input type="text" class="form-control" id="projectName" name="projectName"
+                           value="@Model.ProjectName" maxlength="200" required
+                           placeholder="e.g. Online Shop Backend" />
+                    <div class="form-text">If a project with this name already exists, the SBOM is added to its history.</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="file" class="form-label">SBOM file (.json)</label>
+                    <input type="file" class="form-control" id="file" name="file" accept=".json,application/json" required />
+                    <div class="invalid-feedback" id="fileClientError"></div>
+                </div>
+
+                <button type="submit" class="btn btn-primary" id="uploadButton">
+                    <span class="spinner-border spinner-border-sm me-1 d-none" id="uploadSpinner" aria-hidden="true"></span>
+                    <span id="uploadButtonText">Upload and import</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4 col-xl-6 mt-3 mt-lg-0">
+        <div class="panel small">
+            <h2 class="h6">What happens on import</h2>
+            <ol class="mb-2 ps-3">
+                <li>The file size and extension are checked.</li>
+                <li>The JSON structure and CycloneDX version are validated.</li>
+                <li>Components (name, version, type, PURL, bom-ref) are extracted.</li>
+                <li>The ecosystem is derived from the PURL when possible.</li>
+                <li>Duplicate entries are removed using a stable identifier.</li>
+            </ol>
+            <p class="text-muted mb-0">
+                Dependency graph and vulnerability analysis are not part of the import yet.
+            </p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/sbom-upload.js" asp-append-version="true"></script>
+}

@@ -26,8 +26,12 @@
                 @* Pages below are planned for later development days. They are shown as disabled
                    so the final structure is visible, but nothing fake is displayed. *@
                 <li class="app-nav-section">Analysis</li>
-                <li class="nav-item"><span class="nav-link disabled">Projects <span class="badge-soon">soon</span></span></li>
-                <li class="nav-item"><span class="nav-link disabled">SBOM Upload <span class="badge-soon">soon</span></span></li>
+                <li class="nav-item">
+                    <a class="nav-link @(currentController == "Projects" ? "active" : "")" asp-controller="Projects" asp-action="Index">Projects</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(currentController == "Sbom" ? "active" : "")" asp-controller="Sbom" asp-action="Upload">SBOM Upload</a>
+                </li>
                 <li class="nav-item"><span class="nav-link disabled">Components <span class="badge-soon">soon</span></span></li>
                 <li class="nav-item"><span class="nav-link disabled">Dependency Graph <span class="badge-soon">soon</span></span></li>
 

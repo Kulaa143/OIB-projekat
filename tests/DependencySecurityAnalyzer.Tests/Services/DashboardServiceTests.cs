@@ -58,6 +58,7 @@ public class DashboardServiceTests
         Assert.Equal(1, summary.VulnerabilityCount);
         Assert.Equal(2, summary.FindingCount);
         Assert.Equal(1, summary.UnverifiedFindingCount);
+        Assert.Equal(2, Assert.Single(summary.RecentAnalyses).ComponentCount); // root excluded here too
     }
 
     [Fact]

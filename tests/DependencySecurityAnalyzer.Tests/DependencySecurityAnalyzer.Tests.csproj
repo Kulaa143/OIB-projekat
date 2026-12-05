@@ -19,6 +19,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Sample SBOM files from the repository's Samples folder are copied next to the test DLL. -->
+  <ItemGroup>
+    <None Include="..\..\Samples\*.json" LinkBase="Samples" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\DependencySecurityAnalyzer.Web\DependencySecurityAnalyzer.Web.csproj" />
   </ItemGroup>

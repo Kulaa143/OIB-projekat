@@ -14,9 +14,13 @@ public class Component
     public int AnalysisRunId { get; set; }
     public AnalysisRun? AnalysisRun { get; set; }
 
-    /// <summary>CycloneDX "bom-ref": the identifier used by the SBOM to describe dependency edges.</summary>
+    /// <summary>
+    /// Stable identifier of the component inside one SBOM. It is the CycloneDX "bom-ref" when present;
+    /// otherwise it falls back to the PURL, and then to "name@version" (see CycloneDxParser).
+    /// Dependency edges (Day 3) are matched using this value.
+    /// </summary>
     [Required]
-    [StringLength(500)]
+    [StringLength(1000)]
     public string BomRef { get; set; } = string.Empty;
 
     [Required]
@@ -25,6 +29,10 @@ public class Component
 
     [StringLength(100)]
     public string? Version { get; set; }
+
+    /// <summary>CycloneDX component type, e.g. "library", "framework", "application". Null when not provided.</summary>
+    [StringLength(50)]
+    public string? Type { get; set; }
 
     /// <summary>OSV ecosystem name such as "npm", "PyPI", "Maven", "NuGet". Null when unknown.</summary>
     [StringLength(50)]

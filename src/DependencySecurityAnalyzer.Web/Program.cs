@@ -1,5 +1,6 @@
 using DependencySecurityAnalyzer.Web.Data;
 using DependencySecurityAnalyzer.Web.Services;
+using DependencySecurityAnalyzer.Web.Services.Sbom;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,8 +14,17 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
 
+// SBOM upload limits from appsettings.json ("SbomUpload" section).
+builder.Services.Configure<SbomUploadOptions>(builder.Configuration.GetSection(SbomUploadOptions.SectionName));
+
 // Application services. "Scoped" = one instance per HTTP request (same lifetime as the DbContext).
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IProjectService, ProjectService>();
+builder.Services.AddScoped<ISbomImportService, SbomImportService>();
+
+// Stateless helpers: one shared instance is enough.
+builder.Services.AddSingleton<ISbomFileValidator, SbomFileValidator>();
+builder.Services.AddSingleton<ICycloneDxParser, CycloneDxParser>();
 
 var app = builder.Build();
 
@@ -34,6 +44,9 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
+
+// Friendly pages for 400/404/413 and similar responses without a body.
+app.UseStatusCodePagesWithReExecute("/Home/Status", "?code={0}");
 
 app.UseHttpsRedirection();
 app.UseRouting();

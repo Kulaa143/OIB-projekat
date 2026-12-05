@@ -34,7 +34,7 @@ public class DashboardService : IDashboardService
                 SbomFileName = r.SbomFileName,
                 Status = r.Status,
                 StartedAt = r.StartedAt,
-                ComponentCount = r.Components.Count
+                ComponentCount = r.Components.Count(c => !c.IsRoot) // the application itself is not a dependency
             })
             .ToListAsync(cancellationToken);
 

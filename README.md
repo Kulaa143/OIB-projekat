@@ -33,6 +33,15 @@ Zatim otvori `http://localhost:5062`.
 
 Baza `dependency-analyzer.db` se automatski kreira pri prvom pokretanju (migracije se primenjuju na startu), pa nije potreban nikakav ručni korak.
 
+## Učitavanje SBOM-a
+
+1. Pokreni aplikaciju i otvori `http://localhost:5062`.
+2. U meniju izaberi **SBOM Upload**.
+3. Upiši naziv projekta (npr. `Demo Shop`) i izaberi fajl `Samples/valid-cyclonedx-1.5.json`.
+4. Klikni **Upload and import**. Otvoriće se stranica *Import Details* sa listom komponenti.
+
+Podržano: **CycloneDX JSON 1.4, 1.5 i 1.6**, najviše **5 MB**. Ostali primeri (ispravni i namerno neispravni) i njihovo očekivano ponašanje opisani su u [Samples/README.md](Samples/README.md).
+
 ## Testovi
 
 ```powershell
@@ -49,6 +58,7 @@ src/DependencySecurityAnalyzer.Web/     Web aplikacija (MVC)
   Data/          AppDbContext i EF Core migracije
   Views/         Razor stranice (korisnički interfejs)
 tests/DependencySecurityAnalyzer.Tests/ xUnit testovi
+Samples/                                Primeri SBOM fajlova (demo podaci)
 Documentation/                          Dokumentacija na srpskom
 PROJECT_STATUS.md                       Trenutno stanje projekta
 ```

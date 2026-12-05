@@ -20,7 +20,7 @@
 - EF Core paketi (`Microsoft.EntityFrameworkCore.Sqlite`, `.Design`): 10.0.15 → **8.0.34**; alat `dotnet-ef`: 10.0.15 → **8.0.34**
 - Novi `global.json`: bira .NET 8 SDK (`8.0.100`, `rollForward: latestFeature`)
 - `Program.cs`: `MapStaticAssets()`/`WithStaticAssets()` (postoje tek od .NET 9) zamenjeni sa `UseStaticFiles()`
-- Klasični `DependencySecurityAnalyzer.sln` (pored `.slnx`); .NET 8 SDK ne čita `.slnx`
+- Klasični `DependencySecurityAnalyzer.sln` je jedini solution fajl; stari `.slnx` je obrisan, jer ga .NET 8 SDK ne čita
 - Postojeće migracije i baza su nepromenjeni; EF Core 8 potvrđuje da nema razlika između modela i migracija
 - Modeli: `Project`, `AnalysisRun`, `Component`, `Dependency`, `Vulnerability`, `Finding`
 - Dashboard sa stvarnim brojevima iz baze, responzivni layout, generička stranica za grešku
@@ -58,7 +58,6 @@
 - Nema brisanja projekata iz interfejsa.
 - **Disk C: je skoro pun** (oko 0,25 GB). Projekat je na D:, ali su NuGet keš i .NET SDK na C:, pa preuzimanje novih paketa može da padne. Treba osloboditi prostor na C:.
 - Instalirani .NET 8 je stariji (SDK 8.0.202, runtime 8.0.3, mart 2024) i nema najnovije bezbednosne zakrpe. Preporuka je ažurirati na najnoviji .NET 8 kada bude prostora na C:.
-- U root folderu postoje i `.sln` i `.slnx`. .NET 8 SDK koristi `.sln`; `.slnx` nije potreban za .NET 8 i može se obrisati uz odobrenje.
 - Pri prvom pokretanju posle migracije, log je jednom prijavio grešku konekcije ka SQLite bazi. Stranice su radile (HTTP 200). U tri sledeća pokretanja greška se nije ponovila, a uzrok nije utvrđen, jer je taj log prepisan.
 
 ## Plan po danima

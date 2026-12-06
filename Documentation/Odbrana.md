@@ -26,6 +26,9 @@ Ne. Graf pokazuje samo da paket *postoji* u zavisnostima. Da li se ranjiva funkc
 | **DFS** (*Depth-First Search*, pretraga u dubinu) | ide što dublje može, pa se vraća; koristimo ga za pronalaženje ciklusa | obilazak lavirinta uz pravilo „prati jedan zid“ |
 | **Ciklus** | putanja koja se vraća u isti paket (`debug → ms → debug`) | kružni tok |
 | **OSV** (*Open Source Vulnerabilities*, OSV.dev) | javna baza poznatih ranjivosti otvorenog koda sa API-jem; koristi se od Dana 4 | javni registar opozvanih proizvoda |
+| **CVE / GHSA / alijas** | CVE je globalni ID ranjivosti (`CVE-2021-23337`), GHSA je ID iz GitHub Advisory baze; isti problem može imati više ID-jeva (alijase) | ista osoba sa brojem lične karte i brojem pasoša |
+| **CVSS vektor** | tekstualni opis osobina ranjivosti (`AV:N` = napad preko mreže…); iz njega se po formuli može izračunati skor 0–10 | opis simptoma, a ne konačna dijagnoza |
+| **Typed HttpClient / IHttpClientFactory** | klasa koja dobija gotov, podešen `HttpClient` (adresa, timeout); fabrika upravlja konekcijama | službeno vozilo koje vozni park održava, a vozač samo vozi |
 | **Dostupnost ranjivog koda** (*reachability*) | da li se ranjiva funkcija zaista poziva; **SBOM i graf to ne mogu da dokažu** | to što je lek u ormariću ne znači da ga neko pije |
 | **Nalaz** (*finding*) | „komponenta X ima ranjivost Y“ + naša procena i ručna verifikacija | zapisnik inspektora o jednom problemu |
 
@@ -47,7 +50,7 @@ Opis promene šeme baze u C# kodu. Aplikacija na startu primenjuje sve migracije
 `Vulnerability` su originalni podaci iz OSV-a i ne smemo ih menjati. `Finding` povezuje ranjivost sa konkretnom komponentom i čuva našu analizu (izloženost, skor) i ručnu verifikaciju.
 
 **Zašto `CvssScore` može biti prazan?**
-Neke OSV ranjivosti nemaju CVSS. Izmišljanje broja bi dalo lažnu sliku rizika, zato ostavljamo `null` i to jasno prikazujemo.
+Neke OSV ranjivosti nemaju CVSS. Izmišljanje broja bi dalo lažnu sliku rizika, zato ostavljamo `null` i to jasno prikazujemo. Od Dana 4 znamo i više: OSV za CVSS daje samo **vektor**, nikad broj, pa je `CvssScore` posle OSV provere uvek `null` (vidi odeljak „Provera ranjivosti“).
 
 ## Uvoz SBOM-a (Dan 2)
 
@@ -139,3 +142,43 @@ Cytoscape crta tekst na canvas-u, a ne kao HTML. Panel detalja i tabela koriste 
 
 **Odakle je Cytoscape.js i kako znate da nije izmenjen?**
 Preuzet je sa zvaničnog npm registra (verzija 3.35.0, MIT licenca). SHA-512 heš paketa je upoređen sa vrednošću `integrity` iz registra. Služi se lokalno, bez CDN-a, pa aplikacija radi i bez interneta.
+
+## Provera ranjivosti preko OSV.dev (Dan 4)
+
+**Kako aplikacija pronalazi ranjivosti?**
+Za svaku komponentu šalje `POST https://api.osv.dev/v1/query` sa ekosistemom, imenom paketa i verzijom. OSV vraća listu poznatih ranjivosti za tu verziju. Isti paket i verzija šalju se samo jednom, a najviše 4 upita idu istovremeno.
+
+**Zašto se ime paketa uzima iz PURL-a, a ne iz polja `name`?**
+Zato što OSV za neke ekosisteme traži puno ime. Za Maven to je `groupId:artifactId` (`com.fasterxml.jackson.core:jackson-databind`), a SBOM `name` je samo `jackson-databind`. Proverili smo na pravom API-ju: sa kratkim imenom OSV vraća prazan odgovor, što bi lažno izgledalo kao „nema ranjivosti“. Sa punim imenom vraća desetine ranjivosti. Slično važi za npm scope (`@babel/core`), Go (pun put modula) i Packagist (`vendor/paket`).
+
+**Šta ako PURL nije pouzdan?**
+Upit se **ne šalje**, a komponenta dobija status „Upit nije moguće formirati“ sa razlogom (nema PURL-a, nepoznat ekosistem, nema groupId, različite verzije…). Bolje je reći „ne znamo“ nego poslati pogrešan upit i dobiti lažno „čisto“.
+
+**Kako razlikujete „nema ranjivosti“ od „provera nije uspela“?**
+Postoji šest statusa: „Nije provereno“, „Provereno – nema poznatih ranjivosti“, „Provereno – pronađene ranjivosti“, „Provera nije uspela“, „Upit nije moguće formirati“ i „Provera nije kompletna“. Samo drugi znači da OSV nema podataka o ranjivostima. Uz sve problematične statuse piše „Ovo NE znači da komponenta nema ranjivosti“.
+
+**Šta ako je OSV nedostupan ili spor?**
+`OsvClient` ne baca izuzetak, nego vraća ishod `Failed` sa vrstom greške (mreža, timeout 15 s, HTTP greška, neispravan odgovor). Ta komponenta dobija status „Provera nije uspela“, a ostale komponente se normalno proveravaju (delimičan otkaz ne zaustavlja ceo proces).
+
+**Šta je stranica rezultata i šta znači „Provera nije kompletna“?**
+Kad paket ima mnogo ranjivosti, OSV ih vraća u delovima i šalje `next_page_token` za sledeći deo. Čitamo najviše 10 stranica. Ako ih ima još, rezultat je delimičan: nalaze čuvamo, ali komponenta dobija status „Provera nije kompletna“ i ne broji se kao uspešno proverena.
+
+**Zašto se CVSS broj ne prikazuje?**
+OSV daje CVSS **vektor** (npr. `CVSS:3.1/AV:N/AC:L/...`), koji opisuje osobine ranjivosti, ali ne i gotov broj. Pravilo projekta je da se broj čuva samo ako ga izvor eksplicitno daje. Vektor ne pretvaramo u broj i ne izmišljamo ozbiljnost. Ozbiljnost (npr. HIGH) prikazujemo samo kada je navodi izvorna baza (`database_specific.severity`). Da li će se skor izračunati iz vektora po zvaničnoj formuli, odlučuje se na Danu 5.
+
+**Kako birate vektor kada ih ima više?**
+Prvo lista `severity` na nivou zapisa, a ako tamo nema CVSS-a, `affected[].severity` za tačno taj paket. Prednost ima CVSS v3 (3.1 pre 3.0), zatim v4, pa v2. Pravilo je fiksno i dokumentovano, pa je rezultat ponovljiv.
+
+**Kako se sprečava dupliranje ranjivosti?**
+`OsvId` je jedinstven u bazi. Pre upisa tražimo postojeće redove po ID-ju i osvežavamo ih; nove dodajemo. Ista ranjivost u dve komponente je jedan red `Vulnerability` i dva `Finding`-a.
+
+**Šta se dešava pri ponovljenoj proveri sa ručno verifikovanim nalazima?**
+Nalazi se nikad ne brišu automatski, a verifikacija je na `Finding`-u, pa ostaje netaknuta. Nalaz koji OSV ponovo vrati dobija novi `LastConfirmedAt`. Nalaz koji ga više ne vraća zadržava stari datum i prikazuje se kao „ranije pronađeno“, a nikad kao ponovo potvrđen.
+
+**Kako ste testirali bez interneta i bez izmišljanja OSV podataka?**
+Testovi koriste lažni `HttpMessageHandler` i lažni OSV klijent sa jasno sintetičkim ID-jevima (`CVE-2099-…`). Proveravaju logiku, a ne stvarno stanje baze OSV. Pravi OSV je proveren ručno u browseru, a ti rezultati se ne upisuju u testove.
+
+**Primer iz stvarnog života:** provera je kao zahtev za proveru vozila u registru ukradenih vozila. Ako dobijemo odgovor „nema zapisa“, vozilo nije prijavljeno. Ako registar ne radi, to **ne znači** da vozilo nije ukradeno, nego da provera nije obavljena. A ako u zahtev upišemo pogrešan broj šasije, dobićemo lažno „nema zapisa“, pa zato zahtev ne šaljemo dok podaci nisu pouzdani.
+
+**Zašto kontrolna tabla kaže „OSV zapisi“, a ne „Ranjivosti“?**
+Jer broj prikazuje OSV ID-jeve, a ne jedinstvene probleme. Isti CVE može imati dva OSV zapisa, npr. jedan iz GitHub Advisory baze (`GHSA-…`) i jedan iz PyPI baze (`PYSEC-…`). U našoj bazi 83 OSV zapisa pokrivaju 79 različitih CVE-ova. Zapise ne spajamo, jer mogu imati različite opise, CVSS vektore i opsege verzija, a izvorne podatke ne menjamo. Grupisanje po CVE-u je predlog za stranicu Ranjivosti (Dan 6).

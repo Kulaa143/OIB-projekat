@@ -42,6 +42,9 @@ public class ProjectService : IProjectService
             .AsNoTracking()
             .Include(r => r.Project)
             .Include(r => r.Components.OrderByDescending(c => c.IsRoot).ThenBy(c => c.Name))
+                .ThenInclude(c => c.Findings)
+                .ThenInclude(f => f.Vulnerability)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(r => r.Id == analysisRunId, cancellationToken);
     }
 }

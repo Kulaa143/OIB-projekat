@@ -24,13 +24,13 @@
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="stat-card">
-            <div class="stat-label">Ranjivosti</div>
+            <div class="stat-label" title="Broj različitih OSV ID-jeva u bazi. Isti bezbednosni problem (isti CVE) može imati više OSV zapisa, npr. GHSA i PYSEC.">OSV zapisi</div>
             <div class="stat-value">@Model.VulnerabilityCount</div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="stat-card">
-            <div class="stat-label">Nalazi</div>
+            <div class="stat-label" title="Veza „komponenta – OSV zapis“ u svim uvozima, uključujući nalaze koje poslednja provera nije ponovo potvrdila.">Nalazi</div>
             <div class="stat-value">@Model.FindingCount</div>
         </div>
     </div>
@@ -41,6 +41,10 @@
         </div>
     </div>
 </div>
+<p class="text-muted small mt-n2 mb-4">
+    <strong>OSV zapisi</strong> su jedinstveni OSV ID-jevi; jedan bezbednosni problem (CVE) može imati više zapisa iz različitih izvora.
+    <strong>Nalazi</strong> povezuju komponentu sa OSV zapisom u svim uvozima, uključujući ranije pronađene.
+</p>
 
 <div class="panel">
     <h2 class="h6 mb-3">Poslednje analize</h2>

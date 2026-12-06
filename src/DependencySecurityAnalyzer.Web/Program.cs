@@ -1,8 +1,10 @@
 using DependencySecurityAnalyzer.Web.Data;
 using DependencySecurityAnalyzer.Web.Services;
 using DependencySecurityAnalyzer.Web.Services.Graph;
+using DependencySecurityAnalyzer.Web.Services.Osv;
 using DependencySecurityAnalyzer.Web.Services.Sbom;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +25,17 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ISbomImportService, SbomImportService>();
 builder.Services.AddScoped<IComponentGraphService, ComponentGraphService>();
+
+// OSV.dev integration ("Osv" section). IHttpClientFactory creates and reuses the HttpClient
+// for the typed client OsvClient (base address and timeout from configuration).
+builder.Services.Configure<OsvOptions>(builder.Configuration.GetSection(OsvOptions.SectionName));
+builder.Services.AddHttpClient<IOsvClient, OsvClient>((serviceProvider, http) =>
+{
+    var osv = serviceProvider.GetRequiredService<IOptions<OsvOptions>>().Value;
+    http.BaseAddress = new Uri(osv.BaseUrl);
+    http.Timeout = TimeSpan.FromSeconds(Math.Max(1, osv.TimeoutSeconds));
+});
+builder.Services.AddScoped<IVulnerabilityScanService, VulnerabilityScanService>();
 
 // Stateless helpers: one shared instance is enough.
 builder.Services.AddSingleton<ISbomFileValidator, SbomFileValidator>();

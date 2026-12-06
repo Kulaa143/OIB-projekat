@@ -155,6 +155,65 @@ Ukupno **75 novih testova**. Svih 93 postojećih testova je zadržano. Jedna pos
 - Mobilni prikaz (375 px): bez horizontalnog skrolovanja, graf visine 420 px.
 - Konzola browsera: bez grešaka i upozorenja (osim namernih 404 iz prethodne tačke).
 
+## Testovi za OSV.dev integraciju (Dan 4)
+
+**Nijedan test ne kontaktira pravi OSV.dev.** Odgovori su lažni (*mock*): `FakeHttpMessageHandler` zamenjuje mrežu za `OsvClient`, a `FakeOsvClient` zamenjuje klijenta za `VulnerabilityScanService`. Svi identifikatori ranjivosti u testovima su izmišljeni i jasno sintetički (`CVE-2099-…`, `GHSA-test-…`), da ih niko ne bi pomešao sa pravim podacima. Ukupno **106 novih testova** (fajlovi u `tests/DependencySecurityAnalyzer.Tests/Osv/`).
+
+### `Osv/PackageUrlTests.cs` (14 testova)
+Jednostavan PURL, Maven namespace i qualifiers, npm scope kao `%40` i kao `@`, Go namespace sa više segmenata, subpath i velika slova u tipu, scope bez verzije (ne čita se kao verzija), 7 neispravnih vrednosti (bez `pkg:`, bez imena, prazna verzija, neispravan tip…).
+
+### `Osv/OsvPackageQueryBuilderTests.cs` (23 testa)
+- **Maven:** `groupId:artifactId`; bez groupId → upit se ne šalje.
+- **npm:** scope `%40babel` i `@babel` → `@babel/core`; bez scope-a; namespace bez `@` → ne šalje se.
+- **Go:** pun put modula; bez namespace → ne šalje se.
+- **Packagist:** `vendor/paket`; bez vendora → ne šalje se.
+- PyPI, NuGet, crates.io; neočekivan namespace → ne šalje se.
+- Bez PURL-a, neispravan PURL, nepodržan ekosistem (`pkg:generic`), ekosistem ne odgovara PURL-u, bez verzije, verzija samo u PURL-u / samo u SBOM-u, različite verzije, isti ključ za isti paket i verziju.
+
+### `Osv/OsvVulnerabilityMapperTests.cs` (20 testova)
+Ceo zapis (ID, opis, CVE alijas, vektor, `SourceSeverity`, datumi, linkovi, `CvssScore = null`); CVE i GHSA alijasi bez duplikata i praznih; zapis bez alijasa; zapis bez opisa, CVSS-a i datuma (sve `null`); izbor vektora V3 > V4 > V2 i 3.1 > 3.0; tip koji nije CVSS; `affected[].severity` samo za odgovarajući paket; datum sa 9 decimala; neispravni datumi; filtriranje linkova (`javascript:`, `ftp:`, relativni) i redosled ADVISORY; limit linkova; `database_specific` koji nije tekst; skraćivanje dugog opisa; osvežavanje stare kopije.
+
+### `Osv/OsvClientTests.cs` (22 testa)
+Jedna ranjivost, više ranjivosti, `{}` (nema ranjivosti), sadržaj zahteva (`package.ecosystem`, `package.name`, `version`, bez `page_token` na prvoj stranici), 6 vrsta neispravnog odgovora (nije JSON, pogrešan tip, zapis bez ID-ja, prazan ID, `null` zapis, `null`), predugačak ID, prevelik odgovor, HTTP 400/429/500/503, mrežna greška, **timeout** (handler koji nikad ne odgovori, timeout 100 ms), otkazivanje od strane pozivaoca, dve stranice sa slanjem `page_token`-a, **limit stranica → Incomplete**, greška na drugoj stranici → ceo upit neuspešan.
+
+### `Osv/VulnerabilityScanServiceTests.cs` (27 testova, pravi SQLite u memoriji)
+
+| Test | Šta proverava |
+|---|---|
+| `VulnerabilityFound_IsStoredAndLinked` | nalaz, datumi, status, alijas, vektor, `CvssScore = null`, `SourceSeverity` |
+| `NoVulnerabilities_StatusNoKnown_NoFindings` | prazan odgovor → „nema poznatih ranjivosti“ |
+| `VulnerabilityWithoutCveAndCvss_IsStored` | bez CVE-a, opisa i CVSS-a |
+| `SamePackageVersionTwice_IsQueriedOnce_BothComponentsLinked` | deduplikacija upita |
+| `SameVulnerabilityOnTwoPackages_IsStoredOnce` | jedna ranjivost, dve komponente |
+| `ExistingVulnerability_IsReusedAndRefreshed_NotDuplicated` | upsert po `OsvId` |
+| `RepeatedScan_KeepsVerification_AndMarksStaleFindings` | ručna verifikacija sačuvana, zastareo nalaz „ranije pronađeno“ |
+| `PartialFailure_OtherComponentsContinue_FailureIsNotNoVulnerabilities` | delimičan otkaz |
+| `EveryFailureKind_HasOwnMessage` (4 slučaja) | poruka za svaku vrstu greške |
+| `FailedRescan_KeepsOldFindings_ButDoesNotConfirmThem` | neuspešna ponovljena provera |
+| `UnexpectedClientException_FailsOnlyThatComponent` | neočekivan izuzetak jednog upita |
+| `ComponentWithoutReliableIdentity_IsNotQueried` | „Upit nije moguće formirati“, 0 poslatih upita |
+| `IncompleteResult_IsMarkedIncomplete_FindingsStillStored` | nepotpun rezultat se ne broji kao kompletna provera |
+| `WithdrawnRecord_IsNotAFinding` | povučeni zapisi |
+| `DuplicateIdInOneAnswer_GivesOneFinding` | duplikat u odgovoru |
+| `RootComponent_IsNotQueried_AndRunGetsScanTime` | koren se ne proverava; status analize ostaje `Imported` |
+| `StaleFinding_KeepsVerification_AndIsConfirmedAgainWhenReturned` | *(audit)* tri provere: nalaz nestane, pa se vrati; isti `Finding` (isti ID), `FirstDetectedAt` nepromenjen, verifikacija `Rejected` + obrazloženje sačuvani, stari `LastConfirmedAt` se ne pomera dok nalaz nije ponovo vraćen |
+| `AllFindingsGone_StatusNoKnown_OldVerifiedFindingKeptAsEarlier` | *(audit)* OSV više ne vraća ništa: status „nema poznatih ranjivosti“, verifikovan nalaz ostaje kao „ranije pronađeno“ |
+| `FailedRescan_KeepsVerificationAndDates` | *(audit)* neuspela ponovljena provera ne menja datume ni verifikaciju |
+| `IncompleteRescan_FindingNotOnReadPages_IsNotConfirmed` | *(audit)* nepotpuna provera potvrđuje samo nalaze sa pročitanih stranica |
+| `SameCveInTwoOsvRecords_IsStoredAsTwoRecords_NotMerged` | *(audit)* `GHSA-…` i `PYSEC-…` sa istim CVE-om su dva OSV zapisa; ne spajaju se |
+| `UnknownRun_ReturnsNull` | nepostojeći uvoz |
+| `FailureMessages_NeverSayNoVulnerabilities` | svaka poruka greške sadrži „Ovo NE znači…“ |
+| `Integration_ImportedSample_IsScannedWithPurlBasedNames` | **integracija:** uvoz `valid-cyclonedx-1.5.json` kroz `SbomImportService`, pa provera; Maven upit je `com.fasterxml.jackson.core:jackson-databind`, nikad samo `jackson-databind` |
+
+### Ručna provera u browseru (Dan 4, 2026-12-06)
+- Migracija `AddVulnerabilityScanInfo` je automatski primenjena na postojeću lokalnu bazu pri startu (bez resetovanja); stari uvozi su ostali i dobili status „Nije provereno“.
+- **Prava provera na OSV.dev** (internet), uvoz #3 (`graph-complex.json`): 11 upita, 6 komponenti sa ranjivostima, 5 bez poznatih ranjivosti, 23 nalaza; CVE alijasi i ozbiljnost izvora (HIGH/MODERATE/LOW) prikazani; linkovi vode na `https://osv.dev/vulnerability/{id}` sa `rel="noopener noreferrer"`.
+- Uvoz #7 (`valid-cyclonedx-1.5.json`): 6 upita, 78 nalaza; Maven komponenta `jackson-databind` dobija stvarne nalaze (uključujući CRITICAL), čime je potvrđeno pravilo imena iz PURL-a.
+- **Ponovljena provera** uvoza #7: 78 potvrđenih nalaza, 0 „ranije pronađeno“, bez duplikata. Kontrolna tabla: 83 OSV zapisa i 101 nalaz (23 + 78). OSV zapisi zajednički za oba uvoza čuvaju se jednom. Audit lokalne baze: 83 OSV zapisa pokrivaju 79 različitih CVE-ova, jer 4 CVE-a (paket `requests`) imaju po dva zapisa, `GHSA-…` i `PYSEC-…`.
+- Dugme prikazuje „Provera u toku…“ i onemogućava se tokom provere.
+- Konzola browsera: bez grešaka. Mobilni prikaz (375 px): bez horizontalnog skrolovanja (tabela se skroluje unutar svog okvira).
+- Statusi „Provera nije uspela“ i „Provera nije kompletna“ nisu izazvani u browseru (to bi zahtevalo gašenje mreže ili izmenu konfiguracije); pokriveni su automatskim testovima.
+
 ## Rezultati
 
 | Datum | Komanda | Rezultat |
@@ -164,6 +223,7 @@ Ukupno **75 novih testova**. Svih 93 postojećih testova je zadržano. Jedna pos
 | 2026-12-05 | `dotnet test DependencySecurityAnalyzer.sln` posle migracije na .NET 8 | **93 prošlo, 0 palo, 0 preskočeno** (net8.0) |
 | 2026-12-06 | `dotnet test DependencySecurityAnalyzer.sln` posle clean + restore + build (Dan 3) | **168 prošlo, 0 palo, 0 preskočeno** (Dan 1: 12, Dan 2: 81, Dan 3: 75) |
 | 2026-12-06 | `dotnet build` + `dotnet test DependencySecurityAnalyzer.sln` posle lokalizacije | **168 prošlo, 0 palo, 0 preskočeno**; build 0 upozorenja, 0 grešaka |
+| 2026-12-06 | `dotnet build` + `dotnet test DependencySecurityAnalyzer.sln` (Dan 4) | **269 prošlo, 0 palo, 0 preskočeno** (168 postojećih + 101 novi); build 0 upozorenja, 0 grešaka; `dotnet ef migrations has-pending-model-changes` → nema razlika |
 
 ## Ručna provera lokalizacije (2026-12-06)
 

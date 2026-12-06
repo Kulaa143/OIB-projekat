@@ -208,6 +208,141 @@ Svaka komponenta i svaka grana obrađuju se konstantan broj puta, pa je složeno
 - **Filteri** važe i za graf i za tabelu.
 - **Veliki grafovi:** graf sa više od 1500 komponenti se ne crta automatski (korisnik može da zatraži crtanje), a tabela radi uvek.
 
+## 1A. Provera ranjivosti preko OSV.dev (Dan 4, implementirano)
+
+**OSV.dev** je besplatna javna baza poznatih ranjivosti otvorenog koda (Google). Za jedan paket i verziju vraća listu zapisa o ranjivostima. Aplikacija koristi `POST https://api.osv.dev/v1/query`.
+
+### 1A.1 Pravljenje upita iz PURL-a (`OsvPackageQueryBuilder`)
+
+OSV traži `ekosistem`, `ime paketa` i `verziju`. **Ime iz SBOM polja `name` nije dovoljno.** Za Maven je `name` samo `jackson-databind`, a OSV traži `com.fasterxml.jackson.core:jackson-databind`. Upit sa pogrešnim imenom vraća **prazan odgovor `{}`**, koji bi izgledao kao „nema ranjivosti“. Ovo je provereno na stvarnom API-ju. Zato se identitet paketa uzima iz PURL-a.
+
+`PackageUrl.TryParse` (format `pkg:tip/namespace/ime@verzija?qualifiers#subpath`):
+1. obavezan prefiks `pkg:` (velika/mala slova nisu bitna);
+2. odbacuju se `#subpath` i `?qualifiers` (ne identifikuju paket);
+3. verzija je posle **poslednjeg** `@`, ali samo ako je taj `@` posle poslednjeg `/` (tako se `pkg:npm/@babel/core` ne čita kao verzija `babel/core`); prazna verzija → neispravno;
+4. tip mora počinjati slovom (slova, cifre, `.`, `+`, `-`); ime je poslednji segment, namespace su segmenti između;
+5. segmenti se dekoduju (`%40babel` → `@babel`); prazni segmenti su neispravni.
+
+Pravila za ime paketa:
+
+| PURL tip | Ekosistem | Pravilo | Primer |
+|---|---|---|---|
+| `maven` | Maven | namespace (groupId) **obavezan** → `groupId:artifactId` | `com.fasterxml.jackson.core:jackson-databind` |
+| `npm` | npm | bez namespace → ime; namespace mora početi sa `@` → `@scope/ime` | `lodash`, `@babel/core` |
+| `golang` | Go | namespace **obavezan** → pun put modula | `github.com/gin-gonic/gin` |
+| `composer` | Packagist | namespace (vendor, jedan segment) **obavezan** → `vendor/paket` | `laravel/framework` |
+| ostali (`pypi`, `nuget`, `cargo`, `gem`, `hex`, `pub`) | iz `EcosystemResolver` | namespace **nije dozvoljen** → ime | `requests`, `Newtonsoft.Json` |
+
+**Upit se NE šalje** (status „Upit nije moguće formirati“, uz razlog) kada:
+- komponenta nema PURL ili je PURL neispravan;
+- ekosistem je nepoznat ili ga OSV ne podržava (npr. `pkg:generic`, `pkg:deb`);
+- sačuvani ekosistem ne odgovara tipu PURL-a;
+- ime se ne može pouzdano odrediti po pravilima iznad;
+- verzija u SBOM-u i verzija u PURL-u se razlikuju;
+- verzija ne postoji ni u SBOM-u ni u PURL-u.
+
+Verzija je `component.Version`, a ako nje nema, verzija iz PURL-a. Korenska komponenta (sama aplikacija) se ne proverava.
+
+### 1A.2 Tok provere (`VulnerabilityScanService.ScanAsync`)
+
+1. Učitava se uvoz sa komponentama, nalazima i ranjivostima. Uzima se **jedan trenutak** `checkedAt` za celu proveru.
+2. Za svaku komponentu (osim korena) pravi se upit. Komponente sa istim ključem `(ekosistem, ime, verzija)` se grupišu, pa se **isti paket i verzija šalju samo jednom**.
+3. Upiti idu paralelno, najviše `MaxConcurrency` (4) u isto vreme (`SemaphoreSlim`). Neočekivani izuzetak jednog upita označava samo tu grupu kao neuspešnu, a ostale se nastavljaju. Otkazivanje od strane korisnika prekida sve i ništa se ne čuva.
+4. Svi zapisi iz uspešnih i nepotpunih odgovora skupljaju se po OSV ID-ju. Povučeni zapisi (`withdrawn`) se preskaču. Postojeći `Vulnerability` redovi se nalaze po `OsvId` i **osvežavaju**, a novi se dodaju. Ista ranjivost iz više paketa je jedan red.
+5. Za svaku komponentu:
+   - **neuspeh** → status `Failed` + poruka; postojeći nalazi se ne diraju i **ne** potvrđuju;
+   - **uspeh / nepotpuno** → za svaki vraćeni ID: postojeći nalaz dobija `LastConfirmedAt = checkedAt`, a novi `FirstDetectedAt = LastConfirmedAt = checkedAt`. Status je `Incomplete` (ako stranice nisu sve pročitane), `VulnerabilitiesFound` ili `NoKnownVulnerabilities`;
+   - u svim slučajevima `VulnerabilityCheckedAt = checkedAt`.
+6. `AnalysisRun.VulnerabilityScanCompletedAt = checkedAt`; sve se čuva **jednim** `SaveChanges`. Ako upis ne uspe, ništa se ne menja i korisnik dobija poruku.
+
+### 1A.3 Statusi provere (`VulnerabilityCheckStatus`)
+
+| Status | Prikaz | Značenje |
+|---|---|---|
+| `NotChecked` | Nije provereno | provera još nije pokrenuta |
+| `NoKnownVulnerabilities` | Provereno – nema poznatih ranjivosti | OSV je vratio kompletan, prazan odgovor |
+| `VulnerabilitiesFound` | Provereno – pronađene ranjivosti | OSV je vratio kompletan odgovor sa bar jednom aktivnom ranjivošću |
+| `Failed` | Provera nije uspela | mreža, timeout, HTTP greška ili neispravan odgovor |
+| `NotQueryable` | Upit nije moguće formirati | identitet paketa nije pouzdan, upit nije poslat |
+| `Incomplete` | Provera nije kompletna | dostignut limit stranica; nalazi su delimični |
+
+Samo `NoKnownVulnerabilities` znači „nema poznatih ranjivosti“. Ostali problematični statusi to **nikad** ne znače, i to piše u poruci uz komponentu.
+
+### 1A.4 Stranice rezultata i nepotpuna provera
+
+OSV vraća `next_page_token` kada ima još rezultata. `OsvClient` ga šalje nazad kao `page_token` i čita najviše `MaxPages` (10) stranica. Ako i posle toga postoji sledeća stranica, ishod je `Incomplete`. Komponenta tada dobija status „Provera nije kompletna“ i poruku da su nalazi delimični. Pronađeni nalazi se čuvaju, ali se komponenta **ne broji** kao uspešno proverena. Ako bilo koja stranica ne uspe, ceo upit je neuspešan i delimični podaci se ne koriste.
+
+### 1A.5 Greške OSV-a (`OsvClient`)
+
+| Situacija | Ishod | Poruka korisniku |
+|---|---|---|
+| Mreža/DNS/konekcija (`HttpRequestException`) | `Unavailable` | „OSV.dev servis nije dostupan (mrežna greška).“ |
+| Isteklo vreme (`HttpClient.Timeout`, 15 s) | `Timeout` | „OSV.dev nije odgovorio na vreme.“ |
+| HTTP status nije 2xx (400, 429, 500…) | `HttpError` + kod | „OSV.dev je vratio HTTP grešku {kod}.“ |
+| Nije JSON, pogrešna struktura, zapis bez ID-ja, ID > 100 znakova, odgovor > 10 MB | `InvalidResponse` | „OSV.dev je vratio neispravan ili neočekivan odgovor.“ |
+
+Svaka poruka završava se rečenicom „Ovo NE znači da komponenta nema ranjivosti.“ Retry (ponovni pokušaj) nije implementiran; korisnik može ponoviti proveru dugmetom.
+
+### 1A.6 Mapiranje OSV zapisa (`OsvVulnerabilityMapper`)
+
+| OSV polje | `Vulnerability` | Pravilo |
+|---|---|---|
+| `id` | `OsvId` | trim; nikad se ne skraćuje |
+| `aliases` | `Aliases` | bez praznih i duplikata, najviše 50 (CVE, GHSA, PYSEC…) |
+| `summary`, `details` | `Summary`, `Details` | trim; skraćivanje na 1000 / 50.000 znakova uz „…“; nedostaje → `null` |
+| `published`, `modified` | `PublishedAt`, `ModifiedAt` | RFC 3339 → UTC; OSV šalje i 9 decimala sekunde, pa se višak preko 7 odseca; neispravno → `null` |
+| `severity[]` | `CvssVector` | pravilo izbora ispod |
+| — | `CvssScore` | **uvek `null`** (vidi 1A.7) |
+| `database_specific.severity` | `SourceSeverity` | samo ako je tekst (npr. `HIGH`, `MODERATE`); inače `null` |
+| `references[]` | `References` | samo apsolutni `http/https`, prvo `ADVISORY`, bez duplikata, najviše 20 |
+| — | `RetrievedAt` | trenutak provere |
+
+### 1A.7 CVSS: vektor da, broj ne
+
+U OSV šemi, `severity[].score` za tipove `CVSS_V2/V3/V4` je **vektor** (npr. `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H`), a ne broj. Provereno na stvarnim odgovorima: brojčani skor se ne pojavljuje. Pravilo projekta glasi: broj se čuva samo ako ga izvor eksplicitno daje. Zato je `CvssScore = null`. Vektor se **ne pretvara** u broj, a ozbiljnost se ne izmišlja.
+
+**Pravilo izbora jednog vektora** (kada ih ima više):
+1. koristi se lista `severity` na nivou zapisa; tek ako u njoj nema CVSS-a, koristi se `affected[].severity` paketa koji odgovara upitu (isti ekosistem i ime);
+2. prednost ima `CVSS_V3`: među njima prvo verzija 3.1, zatim prvi u listi;
+3. ako V3 ne postoji, uzima se prvi `CVSS_V4`, a zatim prvi `CVSS_V2`;
+4. tipovi koji nisu CVSS (npr. `Ubuntu`) se ignorišu.
+
+Ako ista ranjivost dolazi iz više paketa, koristi se zapis prvog paketa (OSV zapis je isti).
+
+**Otvoreno pitanje za Dan 5:** formula rizika traži brojčani CVSS. Treba odlučiti da li će se osnovni skor **izračunati** iz vektora po zvaničnoj CVSS specifikaciji (to je računanje, a ne izmišljanje, ali mora biti testirano i jasno označeno kao „izračunato iz vektora“) ili će rizik ostati nepoznat. Do te odluke `RiskScore` se ne računa.
+
+### 1A.8 Ponovljena provera i zastareli nalazi
+
+- Ručna verifikacija je na `Finding`-u i **nikad** se ne briše niti menja proverom.
+- `Finding.FirstDetectedAt` je prva provera koja je vratila nalaz, a `LastConfirmedAt` poslednja.
+- Nalaz je **potvrđen poslednjom proverom** ako je `LastConfirmedAt == Component.VulnerabilityCheckedAt` i status komponente je `VulnerabilitiesFound` ili `Incomplete` (`Finding.WasConfirmedByLatestCheckOf`). Svi ostali nalazi se prikazuju sa oznakom **„ranije pronađeno“**.
+- Primer: prva provera vrati A i B; korisnik verifikuje A; druga provera vrati samo A. Rezultat: A je potvrđen, verifikacija je sačuvana; B ostaje u bazi sa starijim `LastConfirmedAt` i oznakom „ranije pronađeno“.
+- Ako ponovljena provera **ne uspe**, stari nalazi ostaju, ali nisu potvrđeni (i oni dobijaju oznaku „ranije pronađeno“). Njihovi datumi se ne menjaju.
+- Ako OSV **ponovo vrati** ranije pronađen nalaz, koristi se isti `Finding` red: `FirstDetectedAt` ostaje, `LastConfirmedAt` dobija novo vreme, a verifikacija ostaje kakva je bila.
+- Ako OSV više ne vrati **nijednu** ranjivost, status je „Provereno – nema poznatih ranjivosti“, a stari nalazi ostaju vidljivi sa oznakom „ranije pronađeno“.
+- Kod **nepotpune** provere potvrđuju se samo nalazi sa pročitanih stranica; ostali dobijaju oznaku „ranije pronađeno“ (možda postoje na nepročitanim stranicama).
+- Povučen (`withdrawn`) zapis se ne pretvara u nov nalaz. Postojeći nalaz za taj zapis ostaje kao „ranije pronađeno“, a sačuvana kopija OSV zapisa se ne osvežava.
+
+### 1A.9 OSV zapis ≠ jedinstveni bezbednosni problem
+
+**OSV zapis** je jedan zapis u bazi OSV.dev, sa jednim ID-jem (`GHSA-…`, `PYSEC-…`, `GO-…`). **Bezbednosni problem** je stvarna mana u softveru, najčešće sa jednim CVE brojem. Različite baze (GitHub Advisory, PyPI Advisory) mogu opisati isti problem, pa OSV za isti CVE ponekad vrati dva zapisa, a svaki navodi CVE kao alijas.
+
+- **Šta aplikacija radi:** svaki OSV ID je jedan red u `Vulnerabilities` i jedan nalaz po komponenti. Zapisi se **ne spajaju** po alijasu, jer bi spajanje menjalo izvorne podatke: dva zapisa mogu imati različit opis, CVSS vektor, ozbiljnost i opseg pogođenih verzija.
+- **Brojanje:** kartica „OSV zapisi“ na kontrolnoj tabli i „različitih OSV zapisa“ na stranici Detalji uvoza broje **OSV ID-jeve**, a ne jedinstvene probleme. U lokalnoj bazi (audit 2026-12-06) 83 OSV zapisa pokrivaju 79 različitih CVE-ova: 4 CVE-a paketa `requests` imaju po dva zapisa (`GHSA-…` i `PYSEC-…`).
+- **Predlog za Dan 6** (stranica Ranjivosti; ne radi se sada):
+  - grupisati prikaz po CVE alijasu („1 problem, 2 OSV zapisa“), uz zadržavanje svakog zapisa;
+  - zapis bez CVE alijasa je sam svoja grupa;
+  - prikazati oba broja: „OSV zapisi“ i „jedinstveni problemi (po CVE)“;
+  - za skor rizika (Dan 5) odlučiti kako se tretiraju zapisi istog problema, da se rizik ne bi brojao dvaput.
+
+### 1A.10 Poznata ograničenja (Dan 4)
+
+- Koristi se `/v1/query` po paketu, a ne `/v1/querybatch`. Batch bi bio brži, ali vraća samo ID-jeve, pa bi trebalo još jedan upit po ranjivosti.
+- Nema automatskog ponovnog pokušaja (retry) posle greške.
+- `Finding.FixedVersion` se još ne popunjava (verzije sa ispravkom iz `affected[].ranges` su predviđene za preporuke, Dan 7).
+- OSV ponekad ima dva zapisa za isti problem (npr. `GHSA-…` i `PYSEC-…` sa istim CVE alijasom). Oba se čuvaju i prikazuju, jer su to dva izvorna zapisa; spajanje po alijasu namerno nije urađeno (vidi 1A.9).
+- Nalazi se ne brišu automatski (namerno, zbog ručne verifikacije).
+
 ## 2. Procena izloženosti (planirano: Dan 5)
 
 Ovo je **heuristika**: procena zasnovana na grafu, a ne dokaz izvršavanja koda.

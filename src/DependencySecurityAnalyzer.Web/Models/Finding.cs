@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace DependencySecurityAnalyzer.Web.Models;
 
@@ -22,6 +23,34 @@ public class Finding
     /// </summary>
     [StringLength(100)]
     public string? FixedVersion { get; set; }
+
+    // ----- When OSV reported this finding (Day 4) -----
+
+    /// <summary>When an OSV check first returned this vulnerability for this component (UTC).</summary>
+    public DateTime? FirstDetectedAt { get; set; }
+
+    /// <summary>
+    /// The latest OSV check that returned this vulnerability for this component (UTC).
+    /// Findings are never deleted automatically (manual verification must not be lost), so a finding
+    /// that the latest check did NOT return keeps an older value here and is shown as "found earlier".
+    /// </summary>
+    public DateTime? LastConfirmedAt { get; set; }
+
+    /// <summary>
+    /// True when the latest OSV check of the component returned this finding.
+    /// Requires Component to be loaded. Not stored in the database.
+    /// </summary>
+    [NotMapped]
+    public bool IsConfirmedByLatestCheck => Component is not null && WasConfirmedByLatestCheckOf(Component);
+
+    /// <summary>
+    /// Same rule as IsConfirmedByLatestCheck, but with the owning component passed in explicitly
+    /// (useful when the Component navigation is not loaded).
+    /// </summary>
+    public bool WasConfirmedByLatestCheckOf(Component component) =>
+        LastConfirmedAt is not null
+        && LastConfirmedAt == component.VulnerabilityCheckedAt
+        && component.VulnerabilityCheckStatus is VulnerabilityCheckStatus.VulnerabilitiesFound or VulnerabilityCheckStatus.Incomplete;
 
     // ----- Exposure estimation (graph-based heuristic, NOT code reachability) -----
 

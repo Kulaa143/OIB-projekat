@@ -68,6 +68,9 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("VulnerabilityScanCompletedAt")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProjectId");
@@ -114,6 +117,18 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
 
                     b.Property<string>("Version")
                         .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VulnerabilityCheckMessage")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VulnerabilityCheckStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("VulnerabilityCheckedAt")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -163,8 +178,14 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("FirstDetectedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FixedVersion")
                         .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastConfirmedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<double?>("RiskScore")
@@ -249,7 +270,15 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("References")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("RetrievedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceSeverity")
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Summary")

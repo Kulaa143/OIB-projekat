@@ -58,4 +58,12 @@ public class AnalysisRun
     /// Messages are short and contain only shortened identifiers from the SBOM. Stored as JSON.
     /// </summary>
     public List<string> ImportWarnings { get; set; } = new();
+
+    // ----- OSV.dev vulnerability check (Day 4) -----
+
+    /// <summary>
+    /// When the latest OSV check of this run finished (UTC). Null = never checked.
+    /// The per-status counts are calculated from the components, so they are not stored twice.
+    /// </summary>
+    public DateTime? VulnerabilityScanCompletedAt { get; set; }
 }

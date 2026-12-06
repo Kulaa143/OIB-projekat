@@ -15,4 +15,29 @@ public static class DisplayText
         AnalysisStatus.Imported => "Uvezeno",
         _ => status.ToString()
     };
+
+    /// <summary>
+    /// Labels for the OSV check status. Only NoKnownVulnerabilities means "checked, nothing known";
+    /// every problem state has its own label and is never shown as "no vulnerabilities".
+    /// </summary>
+    public static string For(VulnerabilityCheckStatus status) => status switch
+    {
+        VulnerabilityCheckStatus.NotChecked => "Nije provereno",
+        VulnerabilityCheckStatus.NoKnownVulnerabilities => "Provereno – nema poznatih ranjivosti",
+        VulnerabilityCheckStatus.VulnerabilitiesFound => "Provereno – pronađene ranjivosti",
+        VulnerabilityCheckStatus.Failed => "Provera nije uspela",
+        VulnerabilityCheckStatus.NotQueryable => "Upit nije moguće formirati",
+        VulnerabilityCheckStatus.Incomplete => "Provera nije kompletna",
+        _ => status.ToString()
+    };
+
+    /// <summary>Bootstrap badge color for the OSV check status.</summary>
+    public static string BadgeClass(VulnerabilityCheckStatus status) => status switch
+    {
+        VulnerabilityCheckStatus.NoKnownVulnerabilities => "text-bg-success",
+        VulnerabilityCheckStatus.VulnerabilitiesFound => "text-bg-danger",
+        VulnerabilityCheckStatus.Failed => "text-bg-warning",
+        VulnerabilityCheckStatus.Incomplete => "text-bg-warning",
+        _ => "text-bg-secondary"
+    };
 }

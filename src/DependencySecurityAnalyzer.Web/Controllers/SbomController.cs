@@ -1,5 +1,6 @@
 using DependencySecurityAnalyzer.Web.Models;
 using DependencySecurityAnalyzer.Web.Services;
+using DependencySecurityAnalyzer.Web.Services.Osv;
 using DependencySecurityAnalyzer.Web.Services.Sbom;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -21,12 +22,15 @@ public class SbomController : Controller
 
     private readonly ISbomImportService _importService;
     private readonly IProjectService _projectService;
+    private readonly IVulnerabilityScanService _scanService;
     private readonly SbomUploadOptions _options;
 
-    public SbomController(ISbomImportService importService, IProjectService projectService, IOptions<SbomUploadOptions> options)
+    public SbomController(ISbomImportService importService, IProjectService projectService,
+        IVulnerabilityScanService scanService, IOptions<SbomUploadOptions> options)
     {
         _importService = importService;
         _projectService = projectService;
+        _scanService = scanService;
         _options = options.Value;
     }
 
@@ -74,6 +78,36 @@ public class SbomController : Controller
         }
 
         return View(run);
+    }
+
+    /// <summary>
+    /// Starts the OSV.dev check of all components of one analysis run. The whole logic is in
+    /// IVulnerabilityScanService; the controller only reports the outcome and redirects (Post/Redirect/Get).
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ScanVulnerabilities(int id, CancellationToken cancellationToken)
+    {
+        var result = await _scanService.ScanAsync(id, cancellationToken);
+        if (result is null)
+        {
+            return NotFound();
+        }
+
+        if (!result.Saved)
+        {
+            TempData["ScanError"] = result.ErrorMessage;
+        }
+        else
+        {
+            var s = result.Summary;
+            var message = $"Provera na OSV.dev je završena ({result.QueriesSent} upita). " +
+                          $"Pronađene ranjivosti: {s.VulnerabilitiesFound} komp., bez poznatih ranjivosti: {s.NoKnownVulnerabilities}, " +
+                          $"neuspešno: {s.Failed}, nepotpuno: {s.Incomplete}, upit nije moguć: {s.NotQueryable}.";
+            TempData[s.Failed > 0 || s.Incomplete > 0 ? "ScanWarning" : "ScanMessage"] = message;
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     private SbomUploadViewModel CreateViewModel(string? projectName, IReadOnlyList<string> errors) => new()

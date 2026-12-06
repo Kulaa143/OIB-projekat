@@ -58,4 +58,19 @@ public class Component
     public List<Dependency> RequiredBy { get; set; } = new();
 
     public List<Finding> Findings { get; set; } = new();
+
+    // ----- Latest OSV.dev vulnerability check (Day 4) -----
+
+    /// <summary>Result of the latest OSV check. Stored as text in the database.</summary>
+    public VulnerabilityCheckStatus VulnerabilityCheckStatus { get; set; } = VulnerabilityCheckStatus.NotChecked;
+
+    /// <summary>
+    /// When the latest check ran (UTC). Findings whose LastConfirmedAt equals this value were
+    /// returned by OSV in this latest check; older findings were found earlier and not re-confirmed.
+    /// </summary>
+    public DateTime? VulnerabilityCheckedAt { get; set; }
+
+    /// <summary>Short, safe explanation for "not queryable", "failed" and "incomplete" (Serbian, shown to the user).</summary>
+    [StringLength(300)]
+    public string? VulnerabilityCheckMessage { get; set; }
 }

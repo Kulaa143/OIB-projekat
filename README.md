@@ -62,6 +62,14 @@ Podržano: **CycloneDX JSON 1.4, 1.5 i 1.6**, najviše **5 MB**. Ostali primeri 
 
 Dubina u grafu je **deklarisana** zavisnost iz SBOM-a, a ne dokaz da se kod izvršava (dostupnost ranjivog koda nije dokazana).
 
+## Provera ranjivosti (OSV.dev)
+
+1. Na stranici **Detalji uvoza** klikni **Proveri ranjivosti** (potreban je internet; OSV.dev je besplatan javni API bez ključa).
+2. Svaka komponenta dobija status: *Provereno – nema poznatih ranjivosti*, *Provereno – pronađene ranjivosti*, *Provera nije uspela*, *Upit nije moguće formirati* ili *Provera nije kompletna*. Samo prvi znači da OSV nema podataka o ranjivostima te verzije.
+3. Uz komponentu se prikazuju OSV ID (link na osv.dev), CVE alijasi i ozbiljnost koju navodi izvor. Nalazi koje poslednja provera nije ponovo vratila označeni su kao *ranije pronađeno*.
+
+Ime paketa za upit izvodi se iz PURL-a (npr. Maven `groupId:artifactId`). OSV daje CVSS **vektor**, a ne broj, pa aplikacija ne prikazuje izmišljen brojčani skor. Podešavanja su u sekciji `Osv` u `appsettings.json`.
+
 ## Testovi
 
 ```powershell

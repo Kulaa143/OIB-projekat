@@ -47,6 +47,12 @@ public class AppDbContext : DbContext
             .HasIndex(c => new { c.AnalysisRunId, c.BomRef })
             .IsUnique();
 
+        // Day 4: OSV check status stored as readable text ("NoKnownVulnerabilities", "Failed", ...).
+        modelBuilder.Entity<Component>()
+            .Property(c => c.VulnerabilityCheckStatus)
+            .HasConversion<string>()
+            .HasMaxLength(30);
+
         // Dependency = edge Parent -> Child. Both ends point to Component.
         modelBuilder.Entity<Dependency>()
             .HasOne(d => d.ParentComponent)

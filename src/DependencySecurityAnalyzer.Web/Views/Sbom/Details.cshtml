@@ -6,11 +6,27 @@
     var message = TempData["ImportMessage"] as string;
     var root = Model.Components.FirstOrDefault(c => c.IsRoot);
     var dependencies = Model.Components.Where(c => !c.IsRoot).ToList();
+    var scan = VulnerabilityScanSummary.From(dependencies);
+    var scanMessage = TempData["ScanMessage"] as string;
+    var scanWarning = TempData["ScanWarning"] as string;
+    var scanError = TempData["ScanError"] as string;
 }
 
 @if (message is not null)
 {
     <div class="alert alert-success" role="status">@message</div>
+}
+@if (scanMessage is not null)
+{
+    <div class="alert alert-success" role="status">@scanMessage</div>
+}
+@if (scanWarning is not null)
+{
+    <div class="alert alert-warning" role="status">@scanWarning Komponente sa neuspešnom ili nepotpunom proverom NISU proverene do kraja.</div>
+}
+@if (scanError is not null)
+{
+    <div class="alert alert-danger" role="alert">@scanError</div>
 }
 
 @if (warnings.Count > 0)
@@ -68,6 +84,53 @@
     </div>
 </div>
 
+<div class="panel mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <h2 class="h6 mb-0">Provera ranjivosti (OSV.dev)</h2>
+        @if (dependencies.Count > 0)
+        {
+            <form asp-controller="Sbom" asp-action="ScanVulnerabilities" asp-route-id="@Model.Id" method="post" class="js-loading-form">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <span class="spinner-border spinner-border-sm me-1 d-none" aria-hidden="true"></span>
+                    <span class="js-label">@(Model.VulnerabilityScanCompletedAt is null ? "Proveri ranjivosti" : "Ponovi proveru")</span>
+                </button>
+            </form>
+        }
+    </div>
+
+    @if (Model.VulnerabilityScanCompletedAt is null)
+    {
+        <p class="text-muted small mb-2">Provera još nije pokrenuta. Komponente se šalju servisu OSV.dev (ekosistem, naziv paketa i verzija iz PURL-a).</p>
+    }
+    else
+    {
+        <p class="small mb-2">Poslednja provera (UTC): <strong>@Model.VulnerabilityScanCompletedAt.Value.ToString("yyyy-MM-dd HH:mm:ss")</strong></p>
+        <div class="d-flex flex-wrap gap-2 small mb-2">
+            <span class="badge text-bg-danger">@DisplayText.For(VulnerabilityCheckStatus.VulnerabilitiesFound): @scan.VulnerabilitiesFound</span>
+            <span class="badge text-bg-success">@DisplayText.For(VulnerabilityCheckStatus.NoKnownVulnerabilities): @scan.NoKnownVulnerabilities</span>
+            <span class="badge text-bg-warning">@DisplayText.For(VulnerabilityCheckStatus.Failed): @scan.Failed</span>
+            <span class="badge text-bg-warning">@DisplayText.For(VulnerabilityCheckStatus.Incomplete): @scan.Incomplete</span>
+            <span class="badge text-bg-secondary">@DisplayText.For(VulnerabilityCheckStatus.NotQueryable): @scan.NotQueryable</span>
+            @if (scan.NotChecked > 0)
+            {
+                <span class="badge text-bg-secondary">@DisplayText.For(VulnerabilityCheckStatus.NotChecked): @scan.NotChecked</span>
+            }
+        </div>
+        <p class="small mb-2">
+            Nalazi potvrđeni poslednjom proverom: <strong>@scan.ConfirmedFindings</strong>
+            (različitih OSV zapisa: @scan.DistinctConfirmedVulnerabilities)
+            @if (scan.EarlierFindings > 0)
+            {
+                <span>· ranije pronađeni, nisu ponovo potvrđeni: <strong>@scan.EarlierFindings</strong></span>
+            }
+        </p>
+    }
+    <p class="text-muted small mb-0">
+        „Provera nije uspela“, „Provera nije kompletna“ i „Upit nije moguće formirati“ <strong>ne znače</strong> da komponenta nema ranjivosti.
+        OSV daje CVSS <em>vektor</em>, a ne brojčani skor, pa se brojčani skor ne izmišlja. Ozbiljnost se prikazuje samo kada je navodi izvor.
+    </p>
+</div>
+
 <div class="panel">
     <h2 class="h6 mb-3">Komponente (@dependencies.Count)</h2>
 
@@ -87,6 +150,7 @@
                         <th>Ekosistem</th>
                         <th class="text-end" title="Najkraća deklarisana udaljenost od korenske komponente">Dubina</th>
                         <th>PURL</th>
+                        <th>Ranjivosti (OSV)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -108,6 +172,37 @@
                             </td>
                             <td class="text-end">@(component.Depth?.ToString() ?? "—")</td>
                             <td class="small text-break"><code>@(component.Purl ?? "—")</code></td>
+                            <td class="small">
+                                <span class="badge @DisplayText.BadgeClass(component.VulnerabilityCheckStatus)">@DisplayText.For(component.VulnerabilityCheckStatus)</span>
+                                @if (component.VulnerabilityCheckMessage is not null)
+                                {
+                                    <div class="text-muted mt-1">@component.VulnerabilityCheckMessage</div>
+                                }
+                                @foreach (var finding in component.Findings
+                                    .Where(f => f.Vulnerability is not null)
+                                    .OrderByDescending(f => f.WasConfirmedByLatestCheckOf(component))
+                                    .ThenBy(f => f.Vulnerability!.OsvId))
+                                {
+                                    var vulnerability = finding.Vulnerability!;
+                                    var cves = vulnerability.Aliases.Where(a => a.StartsWith("CVE-", StringComparison.OrdinalIgnoreCase)).ToList();
+                                    <div class="mt-1 text-nowrap">
+                                        @* External identifiers are HTML-encoded by Razor and URL-encoded in the link. *@
+                                        <a href="https://osv.dev/vulnerability/@Uri.EscapeDataString(vulnerability.OsvId)" target="_blank" rel="noopener noreferrer">@vulnerability.OsvId</a>
+                                        @if (cves.Count > 0)
+                                        {
+                                            <span class="text-muted">(@string.Join(", ", cves))</span>
+                                        }
+                                        @if (vulnerability.SourceSeverity is not null)
+                                        {
+                                            <span class="badge text-bg-light border" title="Ozbiljnost prema izvornoj bazi (nije CVSS skor)">@vulnerability.SourceSeverity</span>
+                                        }
+                                        @if (!finding.WasConfirmedByLatestCheckOf(component))
+                                        {
+                                            <span class="badge text-bg-secondary" title="Pronađeno ranijom proverom; poslednja provera ga nije potvrdila">ranije pronađeno</span>
+                                        }
+                                    </div>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

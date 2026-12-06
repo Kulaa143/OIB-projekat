@@ -58,7 +58,7 @@ public class SbomController : Controller
             return View(CreateViewModel(projectName, result.Errors));
         }
 
-        TempData["ImportMessage"] = $"SBOM imported successfully: {result.ComponentCount} component(s) saved.";
+        TempData["ImportMessage"] = $"SBOM je uspešno uvezen. Broj sačuvanih komponenti: {result.ComponentCount}.";
 
         // Post/Redirect/Get: refreshing the result page does not upload the file again.
         return RedirectToAction(nameof(Details), new { id = result.AnalysisRunId });

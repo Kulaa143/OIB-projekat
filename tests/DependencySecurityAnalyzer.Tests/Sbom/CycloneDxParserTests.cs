@@ -71,7 +71,7 @@ public class CycloneDxParserTests
 
         Assert.True(result.Success);
         Assert.Empty(result.Sbom!.Components);
-        Assert.Contains(result.Warnings, w => w.Contains("no components"));
+        Assert.Contains(result.Warnings, w => w.Contains("ne sadrži komponente"));
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class CycloneDxParserTests
     {
         var result = ParseSample("missing-optional-fields.json");
 
-        Assert.Contains(result.Warnings, w => w.Contains("have no bom-ref"));
+        Assert.Contains(result.Warnings, w => w.Contains("bez bom-ref vrednosti"));
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class CycloneDxParserTests
         var component = result.Sbom!.Components.Single(c => c.Name == "bad-purl-component");
         Assert.Null(component.Purl);
         Assert.Null(component.Ecosystem);
-        Assert.Contains(result.Warnings, w => w.Contains("invalid PURL"));
+        Assert.Contains(result.Warnings, w => w.Contains("neispravan PURL"));
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public class CycloneDxParserTests
         Assert.Equal(2, result.Sbom!.Components.Count);
         Assert.Single(result.Sbom.Components, c => c.Name == "lodash");
         Assert.Single(result.Sbom.Components, c => c.Name == "minimist");
-        Assert.Contains(result.Warnings, w => w.Contains("2 duplicate"));
+        Assert.Contains(result.Warnings, w => w.Contains("(isti identifikator i isti paket): 2"));
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public class CycloneDxParserTests
         var result = ParseSample("conflicting-bom-refs.json");
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("component-1") && e.Contains("must be unique"));
+        Assert.Contains(result.Errors, e => e.Contains("component-1") && e.Contains("moraju biti jedinstvene"));
     }
 
     [Fact]
@@ -201,7 +201,7 @@ public class CycloneDxParserTests
 
         Assert.False(result.Success);
         Assert.Null(result.Sbom);
-        Assert.Contains(result.Errors, e => e.StartsWith("The file is not valid JSON"));
+        Assert.Contains(result.Errors, e => e.StartsWith("Fajl nije ispravan JSON"));
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public class CycloneDxParserTests
         var result = ParseSample("unsupported-version.json");
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("Unsupported CycloneDX version \"1.2\""));
+        Assert.Contains(result.Errors, e => e.Contains("Nepodržana CycloneDX verzija \"1.2\""));
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public class CycloneDxParserTests
         var result = ParseSample("not-cyclonedx.json");
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("not a CycloneDX SBOM"));
+        Assert.Contains(result.Errors, e => e.Contains("nije CycloneDX SBOM"));
     }
 
     [Theory]
@@ -231,7 +231,7 @@ public class CycloneDxParserTests
         var result = ParseJson(json);
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("not a CycloneDX SBOM"));
+        Assert.Contains(result.Errors, e => e.Contains("nije CycloneDX SBOM"));
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class CycloneDxParserTests
         var result = ParseJson("""{ "bomFormat": "CycloneDX", "specVersion": "1.5", "components": {} }""");
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("\"components\" must be an array"));
+        Assert.Contains(result.Errors, e => e.Contains("\"components\" mora biti niz"));
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public class CycloneDxParserTests
         var result = ParseJson("""{ "bomFormat": "CycloneDX", "specVersion": "1.5", "components": [ { "version": "1.0" } ] }""");
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("components[0]") && e.Contains("\"name\" is required"));
+        Assert.Contains(result.Errors, e => e.Contains("components[0]") && e.Contains("\"name\" je obavezan"));
     }
 
     [Fact]
@@ -275,7 +275,7 @@ public class CycloneDxParserTests
         var result = ParseJson("""{ "bomFormat": "CycloneDX", "specVersion": "1.5", "components": [ { "name": "x", "version": 5 } ] }""");
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("\"version\" must be a string"));
+        Assert.Contains(result.Errors, e => e.Contains("\"version\" mora biti string"));
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public class CycloneDxParserTests
             maxComponents: 2);
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("exceeds the supported limit"));
+        Assert.Contains(result.Errors, e => e.Contains("prelazi podržano ograničenje"));
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public class CycloneDxParserTests
         var result = ParseJson($$"""{ "bomFormat": "CycloneDX", "specVersion": "1.5", "components": [ { "name": "{{longName}}" } ] }""");
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("longer than 300"));
+        Assert.Contains(result.Errors, e => e.Contains("duže od 300"));
     }
 
     [Fact]

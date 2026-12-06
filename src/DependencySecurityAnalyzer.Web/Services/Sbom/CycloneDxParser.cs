@@ -50,8 +50,8 @@ public class CycloneDxParser : ICycloneDxParser
         catch (JsonException ex)
         {
             // Only the line number is reported; the parser's internal message is not shown to users.
-            var line = ex.LineNumber is long number ? $" (problem near line {number + 1})" : string.Empty;
-            return SbomParseResult.Fail($"The file is not valid JSON{line}.");
+            var line = ex.LineNumber is long number ? $" (problem blizu linije {number + 1})" : string.Empty;
+            return SbomParseResult.Fail($"Fajl nije ispravan JSON{line}.");
         }
 
         using (document)
@@ -71,27 +71,27 @@ public class CycloneDxParser : ICycloneDxParser
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
-            throw new SbomFormatException("The document is not a CycloneDX SBOM: the top-level JSON value must be an object.");
+            throw new SbomFormatException("Dokument nije CycloneDX SBOM: vrednost na vrhu JSON dokumenta mora biti objekat.");
         }
 
         // ----- 1. Is this CycloneDX at all? -----
         var bomFormat = GetOptionalString(root, "bomFormat", "document");
         if (!string.Equals(bomFormat, "CycloneDX", StringComparison.Ordinal))
         {
-            throw new SbomFormatException("The document is not a CycloneDX SBOM: \"bomFormat\" must be \"CycloneDX\".");
+            throw new SbomFormatException("Dokument nije CycloneDX SBOM: \"bomFormat\" mora biti \"CycloneDX\".");
         }
 
         // ----- 2. Is the version supported? -----
         var specVersion = GetOptionalString(root, "specVersion", "document");
         if (string.IsNullOrWhiteSpace(specVersion))
         {
-            throw new SbomFormatException("The CycloneDX document has no \"specVersion\".");
+            throw new SbomFormatException("CycloneDX dokument nema \"specVersion\".");
         }
 
         if (!SupportedSpecVersions.Contains(specVersion))
         {
             throw new SbomFormatException(
-                $"Unsupported CycloneDX version \"{Shorten(specVersion)}\". Supported versions: {string.Join(", ", SupportedSpecVersions)}.");
+                $"Nepodržana CycloneDX verzija \"{Shorten(specVersion)}\". Podržane verzije: {string.Join(", ", SupportedSpecVersions)}.");
         }
 
         var warnings = new List<string>();
@@ -105,7 +105,7 @@ public class CycloneDxParser : ICycloneDxParser
         {
             if (components.ValueKind != JsonValueKind.Array)
             {
-                throw new SbomFormatException("Invalid CycloneDX document: \"components\" must be an array.");
+                throw new SbomFormatException("Neispravan CycloneDX dokument: \"components\" mora biti niz.");
             }
 
             CollectComponents(components, "components", collected, warnings);
@@ -114,8 +114,8 @@ public class CycloneDxParser : ICycloneDxParser
         var missingBomRefs = collected.Count(c => !c.HasOriginalBomRef);
         if (missingBomRefs > 0)
         {
-            warnings.Add($"{missingBomRefs} component(s) have no bom-ref. Their PURL (or name@version) is used as identifier, " +
-                         "so they cannot be linked to dependency relationships that use bom-ref.");
+            warnings.Add($"Broj komponenti bez bom-ref vrednosti: {missingBomRefs}. Kao identifikator im se koristi PURL (ili name@version), " +
+                         "pa ne mogu biti povezane sa vezama zavisnosti koje koriste bom-ref.");
         }
 
         // ----- 5. Duplicates -----
@@ -123,7 +123,7 @@ public class CycloneDxParser : ICycloneDxParser
 
         if (unique.Count == 0)
         {
-            warnings.Add("The SBOM contains no components.");
+            warnings.Add("SBOM ne sadrži komponente.");
         }
 
         // ----- 6. Dependency relationships (structure only; matching is done by DependencyGraphAnalyzer) -----
@@ -135,7 +135,7 @@ public class CycloneDxParser : ICycloneDxParser
 
         if (!hasDependencySection)
         {
-            warnings.Add("The SBOM has no \"dependencies\" section. Dependency depth and exposure cannot be determined (Unknown).");
+            warnings.Add("SBOM nema sekciju \"dependencies\". Dubina zavisnosti i izloženost ne mogu se odrediti (nepoznato).");
         }
 
         return SbomParseResult.Ok(
@@ -161,7 +161,7 @@ public class CycloneDxParser : ICycloneDxParser
     {
         if (dependencies.ValueKind != JsonValueKind.Array)
         {
-            throw new SbomFormatException("Invalid CycloneDX document: \"dependencies\" must be an array.");
+            throw new SbomFormatException("Neispravan CycloneDX dokument: \"dependencies\" mora biti niz.");
         }
 
         var result = new List<ParsedDependency>();
@@ -175,13 +175,13 @@ public class CycloneDxParser : ICycloneDxParser
 
             if (item.ValueKind != JsonValueKind.Object)
             {
-                throw new SbomFormatException($"Invalid dependency at {path}: each entry must be a JSON object.");
+                throw new SbomFormatException($"Neispravna zavisnost na {path}: svaka stavka mora biti JSON objekat.");
             }
 
             var reference = GetOptionalString(item, "ref", path);
             if (string.IsNullOrEmpty(reference))
             {
-                throw new SbomFormatException($"Invalid dependency at {path}: \"ref\" is required.");
+                throw new SbomFormatException($"Neispravna zavisnost na {path}: \"ref\" je obavezan.");
             }
 
             EnsureMaxLength(reference, MaxKeyLength, "ref", path);
@@ -191,14 +191,14 @@ public class CycloneDxParser : ICycloneDxParser
             {
                 if (targets.ValueKind != JsonValueKind.Array)
                 {
-                    throw new SbomFormatException($"Invalid dependency at {path}: \"dependsOn\" must be an array.");
+                    throw new SbomFormatException($"Neispravna zavisnost na {path}: \"dependsOn\" mora biti niz.");
                 }
 
                 foreach (var target in targets.EnumerateArray())
                 {
                     if (target.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(target.GetString()))
                     {
-                        throw new SbomFormatException($"Invalid dependency at {path}: \"dependsOn\" must contain only non-empty strings.");
+                        throw new SbomFormatException($"Neispravna zavisnost na {path}: \"dependsOn\" sme da sadrži samo neprazne stringove.");
                     }
 
                     var value = target.GetString()!;
@@ -208,7 +208,7 @@ public class CycloneDxParser : ICycloneDxParser
                     if (totalReferences > _options.MaxDependencies)
                     {
                         throw new SbomFormatException(
-                            $"The SBOM contains more than {_options.MaxDependencies} dependency references, which exceeds the supported limit.");
+                            $"SBOM sadrži više od {_options.MaxDependencies} referenci zavisnosti, što prelazi podržano ograničenje.");
                     }
 
                     dependsOn.Add(value);
@@ -227,21 +227,21 @@ public class CycloneDxParser : ICycloneDxParser
         {
             if (metadata.ValueKind != JsonValueKind.Object)
             {
-                throw new SbomFormatException("Invalid CycloneDX document: \"metadata\" must be an object.");
+                throw new SbomFormatException("Neispravan CycloneDX dokument: \"metadata\" mora biti objekat.");
             }
 
             if (metadata.TryGetProperty("component", out var component) && component.ValueKind != JsonValueKind.Null)
             {
                 if (component.ValueKind != JsonValueKind.Object)
                 {
-                    throw new SbomFormatException("Invalid CycloneDX document: \"metadata.component\" must be an object.");
+                    throw new SbomFormatException("Neispravan CycloneDX dokument: \"metadata.component\" mora biti objekat.");
                 }
 
                 return ReadComponent(component, "metadata.component", warnings);
             }
         }
 
-        warnings.Add("The SBOM has no metadata.component (the application itself). Without it, the root of the dependency graph is unknown.");
+        warnings.Add("SBOM nema metadata.component (opis same aplikacije). Bez toga je korenska komponenta grafa zavisnosti nepoznata.");
         return null;
     }
 
@@ -256,13 +256,13 @@ public class CycloneDxParser : ICycloneDxParser
 
             if (item.ValueKind != JsonValueKind.Object)
             {
-                throw new SbomFormatException($"Invalid component at {itemPath}: each component must be a JSON object.");
+                throw new SbomFormatException($"Neispravna komponenta na {itemPath}: svaka komponenta mora biti JSON objekat.");
             }
 
             if (result.Count >= _options.MaxComponents)
             {
                 throw new SbomFormatException(
-                    $"The SBOM contains more than {_options.MaxComponents} components, which exceeds the supported limit.");
+                    $"SBOM sadrži više od {_options.MaxComponents} komponenti, što prelazi podržano ograničenje.");
             }
 
             result.Add(ReadComponent(item, itemPath, warnings));
@@ -271,7 +271,7 @@ public class CycloneDxParser : ICycloneDxParser
             {
                 if (nested.ValueKind != JsonValueKind.Array)
                 {
-                    throw new SbomFormatException($"Invalid component at {itemPath}: \"components\" must be an array.");
+                    throw new SbomFormatException($"Neispravna komponenta na {itemPath}: \"components\" mora biti niz.");
                 }
 
                 CollectComponents(nested, $"{itemPath}.components", result, warnings);
@@ -284,7 +284,7 @@ public class CycloneDxParser : ICycloneDxParser
         var name = GetOptionalString(element, "name", path)?.Trim();
         if (string.IsNullOrEmpty(name))
         {
-            throw new SbomFormatException($"Invalid component at {path}: \"name\" is required.");
+            throw new SbomFormatException($"Neispravna komponenta na {path}: \"name\" je obavezan.");
         }
 
         var version = NullIfBlank(GetOptionalString(element, "version", path)?.Trim());
@@ -300,7 +300,7 @@ public class CycloneDxParser : ICycloneDxParser
 
         if (purl is not null && EcosystemResolver.GetPurlType(purl) is null)
         {
-            warnings.Add($"Component \"{Shorten(name)}\" has an invalid PURL. The PURL was ignored.");
+            warnings.Add($"Komponenta \"{Shorten(name)}\" ima neispravan PURL. PURL je zanemaren.");
             purl = null;
         }
 
@@ -355,8 +355,8 @@ public class CycloneDxParser : ICycloneDxParser
                 }
 
                 throw new SbomFormatException(
-                    $"The identifier \"{Shorten(component.Key)}\" is used by different components " +
-                    $"(\"{Shorten(existing.Name)}\" and \"{Shorten(component.Name)}\"). bom-ref values must be unique within an SBOM.");
+                    $"Identifikator \"{Shorten(component.Key)}\" koriste različite komponente " +
+                    $"(\"{Shorten(existing.Name)}\" i \"{Shorten(component.Name)}\"). Vrednosti bom-ref moraju biti jedinstvene unutar SBOM-a.");
             }
 
             byKey.Add(component.Key, component);
@@ -365,7 +365,7 @@ public class CycloneDxParser : ICycloneDxParser
 
         if (duplicates > 0)
         {
-            warnings.Add($"{duplicates} duplicate component entr{(duplicates == 1 ? "y was" : "ies were")} ignored (same identifier and same package).");
+            warnings.Add($"Broj zanemarenih dupliranih komponenti (isti identifikator i isti paket): {duplicates}.");
         }
 
         return unique;
@@ -388,7 +388,7 @@ public class CycloneDxParser : ICycloneDxParser
 
         if (value.ValueKind != JsonValueKind.String)
         {
-            throw new SbomFormatException($"Invalid value at {path}: \"{property}\" must be a string.");
+            throw new SbomFormatException($"Neispravna vrednost na {path}: \"{property}\" mora biti string.");
         }
 
         return value.GetString();
@@ -398,7 +398,7 @@ public class CycloneDxParser : ICycloneDxParser
     {
         if (value is not null && value.Length > maxLength)
         {
-            throw new SbomFormatException($"Invalid component at {path}: \"{field}\" is longer than {maxLength} characters.");
+            throw new SbomFormatException($"Neispravna vrednost na {path}: \"{field}\" je duže od {maxLength} znakova.");
         }
     }
 

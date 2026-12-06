@@ -100,9 +100,9 @@ public class DependencyGraphPersistenceTests
 
         Assert.Contains(warnings, w => w.Contains("phantom"));
         Assert.Contains(warnings, w => w.Contains("ghost"));
-        Assert.Contains(warnings, w => w.Contains("cyclic"));
-        Assert.Contains(warnings, w => w.Contains("isolated"));
-        Assert.Contains(warnings, w => w.Contains("unreachable"));
+        Assert.Contains(warnings, w => w.Contains("cikličnih veza"));
+        Assert.Contains(warnings, w => w.Contains("(izolovane)"));
+        Assert.Contains(warnings, w => w.Contains("(nedostupne)"));
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class DependencyGraphPersistenceTests
             });
 
             Assert.False(result.Success);
-            Assert.Contains("could not be saved", result.Errors.Single());
+            Assert.Contains("nije moguće sačuvati", result.Errors.Single());
         }
 
         using var check = database.CreateContext();

@@ -19,23 +19,23 @@ public class SbomFileValidator : ISbomFileValidator
 
         if (string.IsNullOrWhiteSpace(fileName))
         {
-            errors.Add("Please select a file to upload.");
+            errors.Add("Izaberite fajl za otpremanje.");
             return errors;
         }
 
         if (length <= 0)
         {
-            errors.Add("The selected file is empty.");
+            errors.Add("Izabrani fajl je prazan.");
         }
         else if (length > _options.MaxFileSizeBytes)
         {
-            errors.Add($"The file is too large. Maximum allowed size is {FormatSize(_options.MaxFileSizeBytes)}.");
+            errors.Add($"Fajl je prevelik. Najveća dozvoljena veličina je {FormatSize(_options.MaxFileSizeBytes)}.");
         }
 
         // The extension is only a first filter: the content is validated later by the parser.
         if (!string.Equals(Path.GetExtension(SanitizeFileName(fileName)), ".json", StringComparison.OrdinalIgnoreCase))
         {
-            errors.Add("Only CycloneDX JSON files (.json) are supported.");
+            errors.Add("Podržani su samo CycloneDX JSON fajlovi (.json).");
         }
 
         return errors;

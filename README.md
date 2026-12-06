@@ -6,7 +6,17 @@ Univerzitetski projekat za predmet **Osnove informacione bezbednosti**.
 
 Aplikacija učitava CycloneDX JSON SBOM dokument, gradi graf direktnih i tranzitivnih zavisnosti, proverava poznate ranjivosti preko OSV.dev servisa i rangira nalaze po transparentnoj formuli rizika.
 
-> **Važno ograničenje:** aplikacija **ne dokazuje** da se ranjivi kod zaista izvršava. Graf zavisnosti daje samo **procenu izloženosti** (*Estimated exposure*). Ako graf nije potpun, izloženost je *Unknown*. Korisnik nalaz potvrđuje ručno (*Manually verified*).
+Korisnički interfejs je na **srpskom jeziku (latinica)**. Izvorni kod (imena klasa, metoda, promenljivih), JSON polja, API putanje i standardne oznake (SBOM, CycloneDX, PURL, OSV, `bom-ref`, `dependsOn`) ostaju na engleskom.
+
+### Osnovni pojmovi
+
+- **SBOM** (*Software Bill of Materials*) – „spisak sastojaka” softvera: lista svih paketa (komponenti) koje aplikacija koristi, sa verzijama.
+- **CycloneDX** – standardni format za SBOM; aplikacija čita njegovu JSON varijantu (verzije 1.4–1.6).
+- **PURL** (*Package URL*) – jedinstvena oznaka paketa, npr. `pkg:npm/lodash@4.17.20`.
+- **OSV** (*Open Source Vulnerabilities*, OSV.dev) – javna baza poznatih ranjivosti otvorenog koda.
+- **Direktna zavisnost** – paket koji aplikacija koristi neposredno; **tranzitivna** – paket koji koristi neki drugi paket.
+
+> **Važno ograničenje:** aplikacija **ne dokazuje** da se ranjivi kod zaista izvršava (dostupnost ranjivog koda, *reachability*). Graf zavisnosti daje samo **procenjenu izloženost** (*Estimated exposure*). Ako graf nije potpun, izloženost je **nepoznata** (*Unknown exposure*). Korisnik nalaz potvrđuje ručno (**ručno verifikovano**, *Manually verified*).
 
 ## Tehnologije
 
@@ -38,19 +48,19 @@ Baza `dependency-analyzer.db` se automatski kreira pri prvom pokretanju (migraci
 ## Učitavanje SBOM-a
 
 1. Pokreni aplikaciju i otvori `http://localhost:5062`.
-2. U meniju izaberi **SBOM Upload**.
+2. U meniju izaberi **Otpremanje SBOM-a**.
 3. Upiši naziv projekta (npr. `Demo Shop`) i izaberi fajl `Samples/valid-cyclonedx-1.5.json`.
-4. Klikni **Upload and import**. Otvoriće se stranica *Import Details* sa listom komponenti.
+4. Klikni **Otpremi i uvezi**. Otvoriće se stranica **Detalji uvoza** sa listom komponenti.
 
 Podržano: **CycloneDX JSON 1.4, 1.5 i 1.6**, najviše **5 MB**. Ostali primeri (ispravni i namerno neispravni) i njihovo očekivano ponašanje opisani su u [Samples/README.md](Samples/README.md).
 
-## Graf zavisnosti (stranica Components)
+## Graf zavisnosti (stranica Komponente)
 
-1. Učitaj `Samples/graph-complex.json` (sadrži sve posebne slučajeve: više roditelja, ciklus, self-reference, nedostajuće reference, izolovane i nedostupne komponente).
-2. Na stranici *Import Details* klikni **View dependency graph** ili u meniju izaberi **Components**.
+1. Učitaj `Samples/graph-complex.json` (sadrži sve posebne slučajeve: više roditelja, ciklus, samoreferencu, nedostajuće reference, izolovane i nedostupne komponente).
+2. Na stranici **Detalji uvoza** klikni **Prikaži graf zavisnosti** ili u meniju izaberi **Komponente**.
 3. Na stranici su statistika, interaktivni graf (zoom točkićem, pomeranje prevlačenjem, klik na čvor za detalje), filteri i tabela komponenti.
 
-Dubina u grafu je **deklarisana** zavisnost iz SBOM-a, a ne dokaz da se kod izvršava.
+Dubina u grafu je **deklarisana** zavisnost iz SBOM-a, a ne dokaz da se kod izvršava (dostupnost ranjivog koda nije dokazana).
 
 ## Testovi
 

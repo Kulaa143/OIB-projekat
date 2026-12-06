@@ -50,11 +50,11 @@ public class SbomImportService : ISbomImportService
         var projectName = request.ProjectName?.Trim();
         if (string.IsNullOrEmpty(projectName))
         {
-            errors.Add("Project name is required.");
+            errors.Add("Naziv projekta je obavezan.");
         }
         else if (projectName.Length > MaxProjectNameLength)
         {
-            errors.Add($"Project name must be at most {MaxProjectNameLength} characters.");
+            errors.Add($"Naziv projekta može imati najviše {MaxProjectNameLength} znakova.");
         }
 
         errors.AddRange(_fileValidator.Validate(request.FileName, request.Length));
@@ -137,7 +137,7 @@ public class SbomImportService : ISbomImportService
         catch (DbUpdateException ex)
         {
             _logger.LogError(ex, "Saving an imported SBOM failed.");
-            return SbomImportResult.Fail("The SBOM could not be saved. Please try again.");
+            return SbomImportResult.Fail("SBOM nije moguće sačuvati. Pokušajte ponovo.");
         }
 
         _logger.LogInformation("SBOM imported as analysis run {RunId} with {Count} components and {EdgeCount} dependency edges.",

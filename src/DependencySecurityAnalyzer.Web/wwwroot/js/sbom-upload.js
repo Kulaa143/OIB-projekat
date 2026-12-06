@@ -28,19 +28,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (file && file.size > maxBytes) {
             event.preventDefault();
-            showFileError("The file is too large. Maximum allowed size is " + (maxBytes / (1024 * 1024)).toFixed(1) + " MB.");
+            showFileError("Fajl je prevelik. Najveća dozvoljena veličina je " + (maxBytes / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB.");
             return;
         }
 
         if (file && !file.name.toLowerCase().endsWith(".json")) {
             event.preventDefault();
-            showFileError("Only CycloneDX JSON files (.json) are supported.");
+            showFileError("Podržani su samo CycloneDX JSON fajlovi (.json).");
             return;
         }
 
         // Loading state: prevent double submission.
         button.disabled = true;
         spinner.classList.remove("d-none");
-        buttonText.textContent = "Uploading and validating...";
+        buttonText.textContent = "Otpremanje i provera...";
     });
 });

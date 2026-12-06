@@ -8,7 +8,26 @@ Pitanja koja asistent verovatno može postaviti, sa kratkim odgovorima. Dokument
 Učitava SBOM (spisak svih paketa koje projekat koristi), gradi graf zavisnosti, proverava poznate ranjivosti preko OSV.dev servisa i rangira ih po riziku koji uzima u obzir koliko je ranjivi paket „daleko“ od aplikacije u grafu.
 
 **Da li aplikacija dokazuje da je ranjivost iskoristiva?**
-Ne. Graf pokazuje samo da paket *postoji* u zavisnostima. Da li se ranjiva funkcija zaista poziva, graf ne može da dokaže. Zato koristimo izraze *Estimated exposure*, *Unknown exposure* i *Manually verified*.
+Ne. Graf pokazuje samo da paket *postoji* u zavisnostima. Da li se ranjiva funkcija zaista poziva (dostupnost ranjivog koda, *reachability*), graf ne može da dokaže. Zato koristimo izraze **procenjena izloženost** (*Estimated exposure*), **nepoznata izloženost** (*Unknown exposure*) i **ručno verifikovano** (*Manually verified*).
+
+## Rečnik pojmova
+
+| Pojam | Objašnjenje | Primer iz stvarnog života |
+|---|---|---|
+| **SBOM** (*Software Bill of Materials*) | spisak svih komponenti (paketa i verzija) od kojih je softver sastavljen | deklaracija sastojaka na pakovanju hrane |
+| **CycloneDX** | otvoren OWASP standard za zapis SBOM-a; mi čitamo JSON format | standardizovan obrazac deklaracije, isti za sve proizvođače |
+| **PURL** (*Package URL*) | jedinstvena oznaka paketa: tip (ekosistem), ime i verzija, npr. `pkg:npm/lodash@4.17.20` | bar-kod proizvoda |
+| **`bom-ref`** | identifikator komponente unutar jednog SBOM-a; sekcija `dependencies` ga koristi za opis veza | redni broj stavke na spisku |
+| **Ekosistem** (*ecosystem*) | registar paketa kome paket pripada (npm, PyPI, NuGet, Maven) | prodavnica iz koje je sastojak kupljen |
+| **Direktna / tranzitivna zavisnost** | paket koji aplikacija koristi neposredno / paket koji koristi neki drugi paket | sastojak recepta / sastojak gotovog sosa iz recepta |
+| **Korenska komponenta** (*root*) | sama aplikacija (`metadata.component`); od nje počinje graf | vrh porodičnog stabla |
+| **Graf zavisnosti** | čvorovi su komponente, a usmerene grane „A zavisi od B“ | mapa puteva između gradova |
+| **BFS** (*Breadth-First Search*, pretraga u širinu) | obilazak sloj po sloj od korena; daje najkraću dubinu | talasi koji se šire od kamena bačenog u vodu |
+| **DFS** (*Depth-First Search*, pretraga u dubinu) | ide što dublje može, pa se vraća; koristimo ga za pronalaženje ciklusa | obilazak lavirinta uz pravilo „prati jedan zid“ |
+| **Ciklus** | putanja koja se vraća u isti paket (`debug → ms → debug`) | kružni tok |
+| **OSV** (*Open Source Vulnerabilities*, OSV.dev) | javna baza poznatih ranjivosti otvorenog koda sa API-jem; koristi se od Dana 4 | javni registar opozvanih proizvoda |
+| **Dostupnost ranjivog koda** (*reachability*) | da li se ranjiva funkcija zaista poziva; **SBOM i graf to ne mogu da dokažu** | to što je lek u ormariću ne znači da ga neko pije |
+| **Nalaz** (*finding*) | „komponenta X ima ranjivost Y“ + naša procena i ručna verifikacija | zapisnik inspektora o jednom problemu |
 
 ## Arhitektura (Dan 1)
 
@@ -30,7 +49,7 @@ Opis promene šeme baze u C# kodu. Aplikacija na startu primenjuje sve migracije
 **Zašto `CvssScore` može biti prazan?**
 Neke OSV ranjivosti nemaju CVSS. Izmišljanje broja bi dalo lažnu sliku rizika, zato ostavljamo `null` i to jasno prikazujemo.
 
-## SBOM import (Dan 2)
+## Uvoz SBOM-a (Dan 2)
 
 **Šta je SBOM i zašto CycloneDX?**
 SBOM je spisak svih softverskih komponenti (paketa i verzija) od kojih je aplikacija sastavljena. CycloneDX je otvoren standard (OWASP) za takav spisak; podržavamo JSON verzije 1.4, 1.5 i 1.6.
@@ -48,7 +67,7 @@ Ime fajla od korisnika je nepoverljivo. Čuvamo samo poslednji deo imena, bez ko
 Nema potrebe: SBOM se pročita jednom, a rezultat (komponente) ide u bazu. Ako fajl ne postoji na disku, ne može se slučajno ni izvršiti ni dohvatiti preko servera.
 
 **Kako je određen ekosistem? Zašto ne iz imena paketa?**
-Iz tipa PURL-a (`pkg:npm/...` → `npm`). Ime paketa nije pouzdano: paket `requests` postoji i na PyPI-ju i na npm-u. Ako PURL ne postoji ili tip nije poznat, ekosistem je „Unknown“. Ne nagađamo, jer bi pogrešan ekosistem dao pogrešne ranjivosti.
+Iz tipa PURL-a (`pkg:npm/...` → `npm`). Ime paketa nije pouzdano: paket `requests` postoji i na PyPI-ju i na npm-u. Ako PURL ne postoji ili tip nije poznat, ekosistem je nepoznat (u bazi `null`, u interfejsu „Nepoznat“). Ne nagađamo, jer bi pogrešan ekosistem dao pogrešne ranjivosti.
 
 **Šta je `bom-ref` i šta ako ga nema?**
 To je identifikator komponente unutar SBOM-a; preko njega sekcija `dependencies` opisuje ko od koga zavisi. Ako ga nema, kao identifikator koristimo PURL, a zatim `name@version`. Takva komponenta verovatno neće moći da se poveže u graf, pa korisnik dobija upozorenje.
@@ -56,7 +75,7 @@ To je identifikator komponente unutar SBOM-a; preko njega sekcija `dependencies`
 **Kako se rešavaju duplikati?**
 Isti identifikator i isti paket: zadržava se jedan zapis, uz upozorenje. Isti identifikator, a različiti paketi: SBOM je dvosmislen i odbija se, jer bi graf mogao da poveže pogrešne pakete.
 
-**Šta ako import padne na pola?**
+**Šta ako uvoz padne na pola?**
 Validacija i parsiranje se završe pre bilo kakvog upisa. Upis je jedan `SaveChanges`, a to je jedna transakcija: ili se sačuva sve, ili ništa.
 
 **Zašto status `Imported`, a ne `Completed`?**
@@ -92,25 +111,25 @@ O(V + E): svaka komponenta i svaka grana obrađuju se konstantan broj puta. Test
 - Izolovana nema nijednu granu; verovatno je izostavljena iz `dependencies`.
 - Nedostupna ima grane, ali nijedna putanja ne vodi do nje od korena.
 
-Obe imaju `Depth = null`, pa će izloženost biti *Unknown*. Razdvajamo ih jer znače različit problem u SBOM-u.
+Obe imaju `Depth = null`, pa će izloženost biti nepoznata (*Unknown exposure*). Razdvajamo ih jer znače različit problem u SBOM-u.
 
 **Šta ako `dependsOn` pokazuje na paket kojeg nema u SBOM-u?**
 Tu granu preskačemo, brojimo je kao „missing dependsOn“ i prijavljujemo upozorenje. Paket **ne izmišljamo**: ne znamo mu ni verziju ni PURL, pa bi svaki zapis bio izmišljen. Isto važi za nepostojeći `ref` (cela stavka se preskače i broji se kao „missing ref“). To su dve odvojene kategorije.
 
-**Šta je self-reference?**
+**Šta je samoreferenca (*self-reference*)?**
 Paket koji zavisi sam od sebe (`A → A`). To nema smisla, pa granu ignorišemo i prijavljujemo. Ne brojimo je kao ciklus.
 
 **Šta sa dupliranim vezama?**
 Ista grana se čuva jednom (skup grana u analizatoru i jedinstveni indeks u bazi). Broj uklonjenih duplikata se čuva i prikazuje.
 
 **Da li dubina dokazuje da se ranjivi kod izvršava?**
-**Ne.** SBOM kaže samo da je paket deklarisan kao zavisnost. Aplikacija možda nikada ne poziva ranjivu funkciju. Zato koristimo naziv *Estimated exposure*, stranica to eksplicitno navodi, a za potvrdu postoji ručna verifikacija (Dan 6).
+**Ne.** SBOM kaže samo da je paket deklarisan kao zavisnost. Aplikacija možda nikada ne poziva ranjivu funkciju. Zato koristimo naziv **procenjena izloženost** (*Estimated exposure*), stranica to eksplicitno navodi, a za potvrdu postoji ručna verifikacija (Dan 6).
 
 **Kako ste osigurali da ne ostane pola grafa u bazi?**
 Sve se izračuna u memoriji, pa se komponente, grane i dubine upišu jednim `SaveChanges`, koji je jedna transakcija. Test namerno ruši upis grana (SQLite okidač) i proverava da u bazi nema ni projekta ni komponenti.
 
-**Kako se ne mešaju grafovi dva importa istog projekta?**
-Svaki import pravi sopstvene `Component` redove, a grane povezuju ID-jeve tih redova. Pri učitavanju uzimamo samo grane čiji roditelj pripada traženom importu. Test proverava da nijedna grana ne povezuje komponente dva različita importa.
+**Kako se ne mešaju grafovi dva uvoza istog projekta?**
+Svaki uvoz pravi sopstvene `Component` redove, a grane povezuju ID-jeve tih redova. Pri učitavanju uzimamo samo grane čiji roditelj pripada traženom uvozu. Test proverava da nijedna grana ne povezuje komponente dva različita uvoza.
 
 **Zašto se ciklusi ne čuvaju u bazi, a dubina se čuva?**
 Ciklusi i kategorije se mogu tačno izračunati iz sačuvanih grana za O(V + E), pa ih računamo pri učitavanju; tako nema dva izvora istine. Dubinu čuvamo jer će je koristiti Dan 5 (risk skor). Test proverava da se ponovo izračunata dubina poklapa sa sačuvanom. Brojeve nepostojećih referenci moramo da čuvamo, jer one nisu komponente i ne mogu se kasnije ponovo izračunati.

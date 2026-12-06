@@ -469,11 +469,11 @@ public class DependencyGraphAnalyzerTests
 
         Assert.Contains(warnings, w => w.Contains("\"ref\"") && w.Contains("phantom"));
         Assert.Contains(warnings, w => w.Contains("\"dependsOn\"") && w.Contains("ghost"));
-        Assert.Contains(warnings, w => w.Contains("themselves"));
-        Assert.Contains(warnings, w => w.Contains("duplicate"));
-        Assert.Contains(warnings, w => w.Contains("cyclic"));
-        Assert.Contains(warnings, w => w.Contains("unreachable"));
-        Assert.Contains(warnings, w => w.Contains("isolated"));
+        Assert.Contains(warnings, w => w.Contains("same sebe"));
+        Assert.Contains(warnings, w => w.Contains("dupliranih veza"));
+        Assert.Contains(warnings, w => w.Contains("cikličnih veza"));
+        Assert.Contains(warnings, w => w.Contains("(nedostupne)"));
+        Assert.Contains(warnings, w => w.Contains("(izolovane)"));
     }
 
     [Fact]
@@ -482,7 +482,7 @@ public class DependencyGraphAnalyzerTests
         var result = Analyze("app", new[] { "a", "b" });
 
         Assert.Empty(_analyzer.DescribeIssues(result, includeConnectivity: false));
-        Assert.Contains(_analyzer.DescribeIssues(result, includeConnectivity: true), w => w.Contains("isolated"));
+        Assert.Contains(_analyzer.DescribeIssues(result, includeConnectivity: true), w => w.Contains("(izolovane)"));
     }
 
     [Fact]
@@ -494,7 +494,7 @@ public class DependencyGraphAnalyzerTests
 
         var warning = Assert.Single(_analyzer.DescribeIssues(result, includeConnectivity: false));
 
-        Assert.Contains("and 16 more", warning);
+        Assert.Contains("i još 16", warning);
         Assert.DoesNotContain(longName, warning);
     }
 }

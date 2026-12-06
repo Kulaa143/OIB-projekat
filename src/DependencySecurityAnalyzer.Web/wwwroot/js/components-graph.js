@@ -22,6 +22,17 @@
         Isolated: '#94a3b8'
     };
 
+    // Serbian labels for the position values sent by the server (the values themselves stay in English).
+    var POSITION_LABELS = {
+        Root: 'Korenska',
+        Direct: 'Direktna',
+        Transitive: 'Tranzitivna',
+        Unreachable: 'Nedostupna',
+        Isolated: 'Izolovana'
+    };
+
+    var UNKNOWN_ECOSYSTEM = 'Nepoznat';
+
     var statusEl = document.getElementById('graphStatus');
     var graphEl = document.getElementById('dependencyGraph');
     var tableBody = document.getElementById('componentTableBody');
@@ -64,7 +75,7 @@
 
     // ----- Loading -----
 
-    setStatus('Loading dependency graph...');
+    setStatus('Učitavanje grafa zavisnosti...');
     var spinner = document.createElement('div');
     spinner.className = 'spinner-border spinner-border-sm me-2';
     spinner.setAttribute('aria-hidden', 'true');
@@ -92,7 +103,7 @@
             applyFilters();
         })
         .catch(function () {
-            setStatus('The dependency graph could not be loaded. Please refresh the page.', true);
+            setStatus('Graf zavisnosti nije moguće učitati. Osvežite stranicu.', true);
         });
 
     function indexData() {
@@ -108,11 +119,11 @@
     }
 
     function showLargeGraphNotice() {
-        setStatus('This graph has ' + data.nodes.length + ' components. Drawing it may be slow. ');
+        setStatus('Ovaj graf ima ' + data.nodes.length + ' komponenti. Crtanje može biti sporo. ');
         var button = document.createElement('button');
         button.type = 'button';
         button.className = 'btn btn-outline-secondary btn-sm';
-        button.textContent = 'Draw graph anyway';
+        button.textContent = 'Ipak nacrtaj graf';
         button.addEventListener('click', function () {
             renderGraph();
             applyFilters();
@@ -163,7 +174,7 @@
 
     function renderGraph() {
         if (typeof cytoscape !== 'function') {
-            setStatus('The graph library could not be loaded.', true);
+            setStatus('Biblioteku za crtanje grafa nije moguće učitati.', true);
             return;
         }
 
@@ -267,7 +278,7 @@
         if (hasUnknown) {
             var unknown = document.createElement('option');
             unknown.value = '__unknown__';
-            unknown.textContent = 'Unknown';
+            unknown.textContent = UNKNOWN_ECOSYSTEM;
             ecosystemSelect.appendChild(unknown);
         }
     }
@@ -317,7 +328,7 @@
             }
         });
 
-        tableCount.textContent = visibleCount + ' of ' + (data.nodes.length - (data.hasRoot ? 1 : 0)) + ' components shown';
+        tableCount.textContent = 'Prikazano ' + visibleCount + ' od ' + (data.nodes.length - (data.hasRoot ? 1 : 0)) + ' komponenti';
 
         if (selectedId !== null && !isVisible(nodesById[selectedId])) {
             clearSelection();
@@ -363,18 +374,18 @@
             if (node.isRoot) {
                 var badge = document.createElement('span');
                 badge.className = 'badge text-bg-dark ms-1';
-                badge.textContent = 'root';
+                badge.textContent = 'koren';
                 nameCell.appendChild(badge);
             }
             row.appendChild(nameCell);
             row.appendChild(cell(node.version || '—'));
-            row.appendChild(cell(node.ecosystem || 'Unknown', node.ecosystem ? '' : 'text-muted'));
+            row.appendChild(cell(node.ecosystem || UNKNOWN_ECOSYSTEM, node.ecosystem ? '' : 'text-muted'));
 
             var positionCell = document.createElement('td');
             var dot = document.createElement('span');
             dot.className = 'legend-dot pos-' + node.position.toLowerCase();
             positionCell.appendChild(dot);
-            positionCell.appendChild(document.createTextNode(node.position));
+            positionCell.appendChild(document.createTextNode(POSITION_LABELS[node.position] || node.position));
             row.appendChild(positionCell);
 
             row.appendChild(cell(node.depth === null ? '—' : String(node.depth), 'text-end'));
@@ -397,11 +408,11 @@
     // ----- Selection and details panel -----
 
     var POSITION_TEXT = {
-        Root: 'Root (the application itself)',
-        Direct: 'Direct dependency (declared by the root)',
-        Transitive: 'Transitive dependency (declared by another dependency)',
-        Unreachable: 'Unreachable (has relationships, but no declared path from the root)',
-        Isolated: 'Isolated (no declared relationships)'
+        Root: 'Korenska komponenta (sama aplikacija)',
+        Direct: 'Direktna zavisnost (deklariše je korenska komponenta)',
+        Transitive: 'Tranzitivna zavisnost (deklariše je druga zavisnost)',
+        Unreachable: 'Nedostupna (ima veze, ali nema deklarisane putanje od korenske komponente)',
+        Isolated: 'Izolovana (nema deklarisanih veza)'
     };
 
     function setField(name, text) {
@@ -429,15 +440,15 @@
         setField('name', node.name);
         setField('version', node.version || '—');
         setField('type', node.type || '—');
-        setField('ecosystem', node.ecosystem || 'Unknown');
+        setField('ecosystem', node.ecosystem || UNKNOWN_ECOSYSTEM);
         setField('purl', node.purl || '—');
         setField('bomRef', node.bomRef);
         setField('position', POSITION_TEXT[node.position] || node.position);
-        setField('depth', node.depth === null ? 'Unknown (no declared path from the root)' : String(node.depth));
+        setField('depth', node.depth === null ? 'Nepoznata (nema deklarisane putanje od korenske komponente)' : String(node.depth));
         setField('parents', names(parentsById[id]));
         setField('children', names(childrenById[id]));
-        setField('path', node.shortestPath.length > 0 ? node.shortestPath.join(' → ') : 'None');
-        setField('cycle', node.inCycle ? 'Yes' : 'No');
+        setField('path', node.shortestPath.length > 0 ? node.shortestPath.join(' → ') : 'Nema');
+        setField('cycle', node.inCycle ? 'Da' : 'Ne');
 
         Object.keys(rowsById).forEach(function (key) {
             rowsById[key].classList.toggle('table-active', Number(key) === id);

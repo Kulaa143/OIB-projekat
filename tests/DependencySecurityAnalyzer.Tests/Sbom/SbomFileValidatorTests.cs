@@ -27,7 +27,7 @@ public class SbomFileValidatorTests
     {
         var errors = CreateValidator().Validate("sbom.json", FiveMb + 1);
 
-        Assert.Contains(errors, e => e.Contains("too large") && e.Contains("5 MB"));
+        Assert.Contains(errors, e => e.Contains("prevelik") && e.Contains("5 MB"));
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public class SbomFileValidatorTests
     {
         var errors = CreateValidator().Validate("sbom.json", 0);
 
-        Assert.Contains(errors, e => e.Contains("empty"));
+        Assert.Contains(errors, e => e.Contains("prazan"));
     }
 
     [Theory]
@@ -46,7 +46,7 @@ public class SbomFileValidatorTests
     {
         var errors = CreateValidator().Validate(fileName, 0);
 
-        Assert.Contains(errors, e => e.Contains("select a file"));
+        Assert.Contains(errors, e => e.Contains("Izaberite fajl"));
     }
 
     [Theory]

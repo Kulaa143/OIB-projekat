@@ -31,10 +31,10 @@ public class HomeController : Controller
         ViewData["StatusCode"] = code;
         ViewData["StatusMessage"] = code switch
         {
-            400 => "The request could not be processed. If you were uploading a file, it may be too large or malformed.",
-            404 => "The requested page was not found.",
-            413 => "The uploaded file is too large.",
-            _ => "The request could not be completed."
+            400 => "Zahtev nije moguće obraditi. Ako ste otpremali fajl, možda je prevelik ili neispravan.",
+            404 => "Tražena stranica nije pronađena.",
+            413 => "Otpremljeni fajl je prevelik.",
+            _ => "Zahtev nije moguće završiti."
         };
         return View();
     }

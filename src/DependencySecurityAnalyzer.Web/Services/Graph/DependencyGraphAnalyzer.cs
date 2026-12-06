@@ -277,41 +277,42 @@ public class DependencyGraphAnalyzer : IDependencyGraphAnalyzer
         ArgumentNullException.ThrowIfNull(result);
         var warnings = new List<string>();
 
+        // User-facing messages are in Serbian (Latin script). "Broj ...: N" avoids Serbian plural forms.
         if (result.MissingRefs.Count > 0)
         {
-            warnings.Add($"{result.MissingRefs.Count} dependency entr{(result.MissingRefs.Count == 1 ? "y has" : "ies have")} a \"ref\" " +
-                         $"that matches no component in the SBOM: {Examples(result.MissingRefs)}. These entries were ignored.");
+            warnings.Add($"Broj stavki u sekciji \"dependencies\" čiji \"ref\" ne odgovara nijednoj komponenti u SBOM-u: " +
+                         $"{result.MissingRefs.Count} ({Examples(result.MissingRefs)}). Ove stavke su zanemarene.");
         }
 
         if (result.MissingDependsOnTargets.Count > 0)
         {
-            warnings.Add($"{result.MissingDependsOnTargets.Count} \"dependsOn\" reference(s) point to components that are not in the SBOM: " +
-                         $"{Examples(result.MissingDependsOnTargets.Select(m => $"{Shorten(m.Ref)} -> {Shorten(m.Target)}"))}. " +
-                         "These relationships were ignored; no components were created for them.");
+            warnings.Add($"Broj \"dependsOn\" referenci koje upućuju na komponente kojih nema u SBOM-u: {result.MissingDependsOnTargets.Count} " +
+                         $"({Examples(result.MissingDependsOnTargets.Select(m => $"{Shorten(m.Ref)} -> {Shorten(m.Target)}"))}). " +
+                         "Ove veze su zanemarene; za njih nisu kreirane komponente.");
         }
 
         if (result.SelfReferences.Count > 0)
         {
-            warnings.Add($"{result.SelfReferences.Count} component(s) declare a dependency on themselves: " +
-                         $"{Examples(result.SelfReferences)}. Self-references were ignored.");
+            warnings.Add($"Broj komponenti koje deklarišu zavisnost od same sebe (samoreferenca): {result.SelfReferences.Count} " +
+                         $"({Examples(result.SelfReferences)}). Samoreference su zanemarene.");
         }
 
         if (result.DuplicateEdgeCount > 0)
         {
-            warnings.Add($"{result.DuplicateEdgeCount} duplicate dependency relationship(s) were removed.");
+            warnings.Add($"Broj uklonjenih dupliranih veza zavisnosti: {result.DuplicateEdgeCount}.");
         }
 
         if (result.DuplicateRefEntryCount > 0)
         {
-            warnings.Add($"{result.DuplicateRefEntryCount} dependency entr{(result.DuplicateRefEntryCount == 1 ? "y repeats" : "ies repeat")} " +
-                         "a \"ref\" that already had an entry. Their \"dependsOn\" lists were merged.");
+            warnings.Add($"Broj stavki u sekciji \"dependencies\" koje ponavljaju \"ref\" koji već ima stavku: {result.DuplicateRefEntryCount}. " +
+                         "Njihove \"dependsOn\" liste su spojene.");
         }
 
         if (result.CycleCount > 0)
         {
             var example = string.Join(" -> ", result.Cycles[0].Select(Shorten));
-            warnings.Add($"The dependency graph contains {result.CycleCount} cyclic relationship(s), for example: {example}. " +
-                         "Cycles are allowed; depth is calculated from the shortest path.");
+            warnings.Add($"Broj cikličnih veza u grafu zavisnosti: {result.CycleCount}, na primer: {example}. " +
+                         "Ciklusi su dozvoljeni; dubina se računa po najkraćoj putanji.");
         }
 
         if (includeConnectivity)
@@ -320,14 +321,14 @@ public class DependencyGraphAnalyzer : IDependencyGraphAnalyzer
             if (unreachable > 0)
             {
                 warnings.Add(result.RootKey is null
-                    ? $"{unreachable} component(s) have relationships, but the root is unknown, so their depth cannot be determined."
-                    : $"{unreachable} component(s) have relationships, but no declared path leads to them from the root (unreachable).");
+                    ? $"Broj komponenti koje imaju veze, ali im se dubina ne može odrediti jer je korenska komponenta nepoznata: {unreachable}."
+                    : $"Broj komponenti koje imaju veze, ali do njih ne vodi nijedna deklarisana putanja od korenske komponente (nedostupne): {unreachable}.");
             }
 
             var isolated = result.CountPosition(GraphPosition.Isolated);
             if (isolated > 0)
             {
-                warnings.Add($"{isolated} component(s) have no declared relationships at all (isolated).");
+                warnings.Add($"Broj komponenti koje nemaju nijednu deklarisanu vezu (izolovane): {isolated}.");
             }
         }
 
@@ -338,7 +339,7 @@ public class DependencyGraphAnalyzer : IDependencyGraphAnalyzer
     {
         var all = values.ToList();
         var shown = string.Join(", ", all.Take(MaxExamplesPerWarning).Select(v => $"\"{Shorten(v)}\""));
-        return all.Count > MaxExamplesPerWarning ? $"{shown} and {all.Count - MaxExamplesPerWarning} more" : shown;
+        return all.Count > MaxExamplesPerWarning ? $"{shown} i još {all.Count - MaxExamplesPerWarning}" : shown;
     }
 
     /// <summary>Limits how much of an untrusted value is repeated back in a message.</summary>

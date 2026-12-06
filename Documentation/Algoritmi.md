@@ -1,8 +1,8 @@
 # Algoritmi
 
-> Status: **SBOM import (Dan 2) i graf zavisnosti (Dan 3) su implementirani.** Izloženost i skor rizika su još plan (Dan 5).
+> Status: **Uvoz SBOM-a (Dan 2) i graf zavisnosti (Dan 3) su implementirani.** Izloženost i skor rizika su još plan (Dan 5).
 
-## 0. Import CycloneDX SBOM-a (Dan 2, implementirano)
+## 0. Uvoz CycloneDX SBOM-a (Dan 2, implementirano)
 
 ### Šta je SBOM i CycloneDX
 **SBOM** (*Software Bill of Materials*) je „spisak sastojaka“ softvera: lista svih paketa (biblioteka) koje aplikacija koristi, sa verzijama. **CycloneDX** je standardni format za SBOM; mi podržavamo njegovu **JSON** varijantu.
@@ -51,7 +51,7 @@ Svaka komponenta dobija ključ `Key` (u bazi kolona `Component.BomRef`):
 ### Pravilo za duplikate
 Ako dve komponente imaju **isti ključ**:
 - **isti paket** (isti `name`, `version` i `purl`): zadržava se prva, ostale se ignorišu i prijavljuje se upozorenje;
-- **različiti paketi**: dokument je dvosmislen (ne zna se na koji paket se grane odnose), pa se **ceo import odbija**.
+- **različiti paketi**: dokument je dvosmislen (ne zna se na koji paket se grane odnose), pa se **ceo uvoz odbija**.
 
 Isto važi i za komponentu koja ima isti ključ kao koren.
 
@@ -120,7 +120,7 @@ Za svaku stavku i svaku vrednost u `dependsOn`:
 |---|---|---|
 | `ref` ne postoji među komponentama | **nedostajući `ref`** (`MissingRefCount`) | cela stavka se ignoriše (nemamo kome da pripišemo grane) |
 | cilj iz `dependsOn` ne postoji | **nedostajući `dependsOn` cilj** (`MissingDependsOnCount`) | ta grana se ignoriše; komponenta se **ne izmišlja** |
-| `A → A` | **self-reference** (`SelfReferenceCount`) | ignoriše se; ne broji se kao ciklus |
+| `A → A` | **samoreferenca** (*self-reference*, `SelfReferenceCount`) | ignoriše se; ne broji se kao ciklus |
 | ista grana drugi put | **duplikat** (`DuplicateDependencyCount`) | čuva se jednom |
 | druga stavka sa istim `ref` | spajanje | `dependsOn` liste se spajaju (duplikati se uklanjaju) |
 | sve ostalo | ispravna grana | dodaje se u listu grana i u **listu suseda** |
@@ -190,19 +190,19 @@ DFS kreće prvo od korena, a zatim od svake još neposećene komponente, pa nala
 Svaka komponenta i svaka grana obrađuju se konstantan broj puta, pa je složenost **O(V + E)** (V = broj komponenti, E = broj grana). Test sa 10.000 komponenti i oko 50.000 grana završava se za delić sekunde.
 
 ### 1.8 Čuvanje i ponovno učitavanje
-- **Pri importu** se sve izračuna **u memoriji, pre upisa**. Komponente, grane (`Dependency`), dubine i upozorenja se upisuju u **jednom** `SaveChanges`, a to je jedna transakcija. Ne može ostati delimično sačuvan graf (test `FailureWhileSavingEdges_RollsBackComponentsAndRun`).
+- **Pri uvozu** se sve izračuna **u memoriji, pre upisa**. Komponente, grane (`Dependency`), dubine i upozorenja se upisuju u **jednom** `SaveChanges`, a to je jedna transakcija. Ne može ostati delimično sačuvan graf (test `FailureWhileSavingEdges_RollsBackComponentsAndRun`).
 - **`AnalysisRun` čuva:**
   - `HasDependencyData`;
   - brojeve `MissingRefCount`, `MissingDependsOnCount`, `SelfReferenceCount` i `DuplicateDependencyCount`;
   - listu `ImportWarnings` (JSON kolona, najviše 50 poruka).
 
-  Ovo se mora čuvati jer nepostojeće reference **nisu komponente**, pa se posle importa ne bi mogle ponovo izračunati.
+  Ovo se mora čuvati jer nepostojeće reference **nisu komponente**, pa se posle uvoza ne bi mogle ponovo izračunati.
 - **Ciklusi, kategorije i najkraće putanje se ne čuvaju**, već se ponovo računaju iz sačuvanih grana pri otvaranju stranice (`ComponentGraphService`). Tako ne postoje dva izvora istine koja se mogu razići. Test `ReloadedDepths_MatchDepthsStoredAtImport` proverava da se ponovo izračunate dubine poklapaju sa sačuvanim.
-- **Odvojenost importa:** svaki import pravi svoje `Component` redove, a grane povezuju samo komponente istog importa. Učitavanje uzima samo grane čiji roditelj pripada traženom importu (test `TwoImportsOfSameProject_HaveSeparateComponentsAndEdges`).
-- **Bez N+1 upita:** stranica koristi tačno tri upita: import, sve komponente importa i sve grane importa.
-- Importi napravljeni **pre Dana 3** nemaju grane i imaju `HasDependencyData = false`. Stranica to jasno kaže („No dependency information“) i ne izmišlja im veze.
+- **Odvojenost uvoza:** svaki uvoz pravi svoje `Component` redove, a grane povezuju samo komponente istog uvoza. Učitavanje uzima samo grane čiji roditelj pripada traženom uvozu (test `TwoImportsOfSameProject_HaveSeparateComponentsAndEdges`).
+- **Bez N+1 upita:** stranica koristi tačno tri upita: uvoz, sve komponente uvoza i sve grane uvoza.
+- Uvozi napravljeni **pre Dana 3** nemaju grane i imaju `HasDependencyData = false`. Stranica to jasno kaže („Nema podataka o zavisnostima.“) i ne izmišlja im veze.
 
-### 1.9 Prikaz (stranica Components)
+### 1.9 Prikaz (stranica Komponente)
 - **Raspored:** svaki nivo dubine je jedan horizontalni red (koren gore). Nedostupne komponente su ispod najdubljeg nivoa, a izolovane ispod njih. Pozicije računa naš JS (Cytoscape *preset* layout), pa je raspored predvidiv i lak za objašnjenje.
 - **Boje:** koren (tamno plava), direktne (plava), tranzitivne (ljubičasta), nedostupne (narandžasta), izolovane (siva). Ciklične grane su crvene i isprekidane.
 - **Filteri** važe i za graf i za tabelu.

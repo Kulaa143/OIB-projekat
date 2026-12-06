@@ -1,16 +1,16 @@
 ﻿@model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "Greška";
 }
 
 <div class="panel">
-    <h2 class="h5 text-danger">Something went wrong.</h2>
-    <p class="mb-2">An unexpected error occurred while processing your request. Please try again.</p>
+    <h2 class="h5 text-danger">Došlo je do greške.</h2>
+    <p class="mb-2">Pri obradi zahteva došlo je do neočekivane greške. Pokušajte ponovo.</p>
 
     @if (Model.ShowRequestId)
     {
         <p class="small text-muted mb-0">
-            Reference ID: <code>@Model.RequestId</code>
+            Referentni ID: <code>@Model.RequestId</code>
         </p>
     }
 </div>

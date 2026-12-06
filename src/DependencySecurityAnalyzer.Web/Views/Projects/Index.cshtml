@@ -1,18 +1,18 @@
 @model IReadOnlyList<DependencySecurityAnalyzer.Web.Services.ProjectListItem>
 @{
-    ViewData["Title"] = "Projects";
+    ViewData["Title"] = "Projekti";
 }
 
 <div class="d-flex justify-content-end mb-3">
-    <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Upload SBOM</a>
+    <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi SBOM</a>
 </div>
 
 <div class="panel">
     @if (Model.Count == 0)
     {
         <div class="text-center text-muted py-4">
-            <p class="mb-1 fw-semibold">No projects yet.</p>
-            <p class="mb-0 small">A project is created automatically when you upload its first SBOM.</p>
+            <p class="mb-1 fw-semibold">Još nema projekata.</p>
+            <p class="mb-0 small">Projekat se automatski kreira kada otpremite njegov prvi SBOM.</p>
         </div>
     }
     else
@@ -21,10 +21,10 @@
             <table class="table table-sm align-middle mb-0">
                 <thead>
                     <tr>
-                        <th>Project</th>
-                        <th class="text-end">Imports</th>
-                        <th>Latest import (UTC)</th>
-                        <th>Created (UTC)</th>
+                        <th>Projekat</th>
+                        <th class="text-end">Uvozi</th>
+                        <th>Poslednji uvoz (UTC)</th>
+                        <th>Kreiran (UTC)</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -39,7 +39,7 @@
                             <td class="text-end">
                                 @if (project.LatestAnalysisRunId is int runId)
                                 {
-                                    <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Details" asp-route-id="@runId">Latest import</a>
+                                    <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Details" asp-route-id="@runId">Poslednji uvoz</a>
                                 }
                             </td>
                         </tr>

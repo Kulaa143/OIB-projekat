@@ -92,7 +92,7 @@ public class SbomImportServiceTests
 
         Assert.True(result.Success);
         Assert.Equal(0, result.ComponentCount);
-        Assert.Contains(result.Warnings, w => w.Contains("no components"));
+        Assert.Contains(result.Warnings, w => w.Contains("ne sadrži komponente"));
         Assert.Single(db.Components, c => c.IsRoot);
     }
 
@@ -141,7 +141,7 @@ public class SbomImportServiceTests
         var result = await CreateService(db).ImportAsync(request);
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("too large"));
+        Assert.Contains(result.Errors, e => e.Contains("prevelik"));
         Assert.False(streamOpened); // the content is never read
         Assert.Empty(db.Projects);
     }
@@ -158,7 +158,7 @@ public class SbomImportServiceTests
         var result = await CreateService(db).ImportAsync(SampleRequest("valid-cyclonedx-1.5.json", projectName!));
 
         Assert.False(result.Success);
-        Assert.Contains(result.Errors, e => e.Contains("Project name is required"));
+        Assert.Contains(result.Errors, e => e.Contains("Naziv projekta je obavezan"));
     }
 
     [Fact]

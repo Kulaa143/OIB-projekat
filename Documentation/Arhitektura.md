@@ -46,24 +46,24 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 | Klasa | Odgovornost | Komunicira sa |
 |---|---|---|
 | `SbomController` | prikazuje formu, prima fajl, prikazuje rezultat | `ISbomImportService`, `IProjectService` |
-| `SbomImportService` | koordinira import: validacija → parsiranje → analiza grafa → upis u bazu | `ISbomFileValidator`, `ICycloneDxParser`, `IDependencyGraphAnalyzer`, `AppDbContext` |
+| `SbomImportService` | koordinira uvoz: validacija → parsiranje → analiza grafa → upis u bazu | `ISbomFileValidator`, `ICycloneDxParser`, `IDependencyGraphAnalyzer`, `AppDbContext` |
 | `SbomFileValidator` | provere fajla **pre čitanja sadržaja** (postoji, veličina, ekstenzija) i čišćenje imena fajla | — |
 | `CycloneDxParser` | JSON → provera CycloneDX strukture i verzije → lista komponenti (uz pravila za duplikate) i stavke `dependencies` | `EcosystemResolver` |
 | `EcosystemResolver` | PURL tip → OSV ekosistem | — |
-| `ProjectService` | čitanje projekata i detalja importa | `AppDbContext` |
+| `ProjectService` | čitanje projekata i detalja uvoza | `AppDbContext` |
 
-**Zašto je `SbomImportService` odvojen od parsera?** Parser zna samo za CycloneDX, a ne zna za bazu. Import servis ne zna kako izgleda JSON. Tako parser možemo testirati bez baze, a import bez HTTP-a. `SbomImportRequest` namerno ne koristi `IFormFile`, nego obične vrednosti (ime, dužina, funkcija za otvaranje stream-a).
+**Zašto je `SbomImportService` odvojen od parsera?** Parser zna samo za CycloneDX, a ne zna za bazu. Servis za uvoz ne zna kako izgleda JSON. Tako parser možemo testirati bez baze, a uvoz bez HTTP-a. `SbomImportRequest` namerno ne koristi `IFormFile`, nego obične vrednosti (ime, dužina, funkcija za otvaranje stream-a).
 
 ### Servisi grafa zavisnosti (Dan 3)
 
 | Klasa | Odgovornost | Komunicira sa |
 |---|---|---|
 | `DependencyGraphAnalyzer` (singleton) | **čista logika u memoriji, bez baze:** pravi grane iz `ref → dependsOn`, odbacuje neispravne reference, BFS dubina, klasifikacija, iterativni DFS za cikluse, poruke upozorenja | — (radi nad ključevima `bom-ref`) |
-| `ComponentGraphService` (scoped) | čita jedan import iz baze (3 upita), ponovo pokreće analizator nad sačuvanim granama i priprema statistiku, čvorove i grane za stranicu | `AppDbContext`, `IDependencyGraphAnalyzer` |
+| `ComponentGraphService` (scoped) | čita jedan uvoz iz baze (3 upita), ponovo pokreće analizator nad sačuvanim granama i priprema statistiku, čvorove i grane za stranicu | `AppDbContext`, `IDependencyGraphAnalyzer` |
 | `ComponentsController` | stranica `/Components?runId=N` i JSON `/Components/GraphData?runId=N` | `IComponentGraphService` |
 | `wwwroot/js/components-graph.js` | crta graf (Cytoscape.js), filteri, panel detalja, tabela | JSON iz `GraphData` |
 
-**Zašto je analizator odvojen od baze?** Isti algoritam se koristi **pri importu** (pre nego što postoje ID-jevi iz baze) i **pri ponovnom učitavanju** iz baze. Zato radi nad tekstualnim ključevima (`bom-ref`), a ne nad entitetima. Tako je i lak za testiranje: 38 testova ga proverava bez ijednog upita ka bazi.
+**Zašto je analizator odvojen od baze?** Isti algoritam se koristi **pri uvozu** (pre nego što postoje ID-jevi iz baze) i **pri ponovnom učitavanju** iz baze. Zato radi nad tekstualnim ključevima (`bom-ref`), a ne nad entitetima. Tako je i lak za testiranje: 38 testova ga proverava bez ijednog upita ka bazi.
 
 **Primer iz stvarnog života:** analizator je kartograf koji od spiska puteva („grad A ima put do grada B“) nacrta mapu i izmeri udaljenosti od glavnog grada. `ComponentGraphService` je arhivar koji iz arhive (baze) izvadi spisak puteva i preda ga kartografu.
 
@@ -97,12 +97,12 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 
 ### Važne projektne odluke
 
-1. **Komponente pripadaju `AnalysisRun`-u, ne direktno projektu.** Svako učitavanje SBOM-a je poseban snimak, pa stranica *Analysis History* može da prikaže kako se stanje menjalo.
+1. **Komponente pripadaju `AnalysisRun`-u, ne direktno projektu.** Svako učitavanje SBOM-a je poseban snimak, pa stranica **Istorija analiza** može da prikaže kako se stanje menjalo.
 2. **`Vulnerability` se čuva jednom i deli se.** Ista ranjivost (npr. u `lodash`) može se pojaviti u više projekata. Jedinstveni indeks na `OsvId` sprečava duplikate.
 3. **Ručna verifikacija se čuva na `Finding`-u, ne na `Vulnerability`-ju.** Tako originalni OSV podaci nikad ne bivaju izmenjeni. Brisanje projekta ne briše OSV podatke (`DeleteBehavior.Restrict`).
 4. **`CvssScore` i `RiskScore` su `double?` (mogu biti `null`).** Kada OSV ne daje CVSS, ne izmišljamo broj.
-5. **Status `Imported`** (Dan 2) znači da je SBOM učitan i komponente sačuvane. Od Dana 3 je pri importu izračunat i graf zavisnosti, ali provera ranjivosti i rizik još nisu urađeni. Zato status nije `Completed`.
-6. **Isto ime projekta = isti projekat.** Novi upload sa istim imenom dodaje novi `AnalysisRun` u istoriju tog projekta (poređenje je tačno, osetljivo na velika i mala slova).
+5. **Status `Imported`** (Dan 2) znači da je SBOM učitan i komponente sačuvane. Od Dana 3 je pri uvozu izračunat i graf zavisnosti, ali provera ranjivosti i rizik još nisu urađeni. Zato status nije `Completed`.
+6. **Isto ime projekta = isti projekat.** Novo otpremanje sa istim imenom dodaje novi `AnalysisRun` u istoriju tog projekta (poređenje je tačno, osetljivo na velika i mala slova).
 7. **Enum vrednosti se čuvaju kao tekst** (`"Unverified"`, `"Estimated"`), pa je baza čitljiva i u alatu kao što je DB Browser for SQLite.
 8. **Graf se čuva u postojećim tabelama** (Dan 3, migracija `AddDependencyGraphInfo`). Grane idu u `Dependencies`, a dubina u `Component.Depth`. Nova tabela nije potrebna. `AnalysisRun` dobija samo podatke koji se **ne mogu ponovo izračunati** (nepostojeće reference nisu komponente) i trajna upozorenja. Ciklusi i kategorije se ne čuvaju, nego računaju pri učitavanju, da ne bi postojala dva izvora istine.
 9. **Jedinstveni indeks `(ParentComponentId, ChildComponentId)`** u bazi dodatno sprečava duplirane grane, čak i kada bi analizator imao grešku.
@@ -116,11 +116,13 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 
 ## 4. Korisnički interfejs
 
+- **Jezik interfejsa:** srpski (latinica), `<html lang="sr-Latn">`. Prevedeni su samo tekstovi koje korisnik vidi (naslovi, meni, dugmad, poruke o greškama i upozorenja). Imena klasa, metoda, promenljivih, JSON polja, API putanje (`/Sbom/Upload`, `/Components/GraphData`), tabele u bazi i enum vrednosti ostaju na engleskom.
+- **Prikaz enum vrednosti:** enum se u bazi čuva na engleskom (`Imported`), a za prikaz se prevodi na jednom mestu: `Models/DisplayText.cs` (npr. `Imported` → „Uvezeno“). U grafu isto radi mapa `POSITION_LABELS` u `components-graph.js` (`Direct` → „Direktna“). Tako prevod ne utiče na logiku i podatke.
 - `Views/Shared/_Layout.cshtml`: zajednički izgled, sa tamnom bočnom navigacijom i gornjom trakom.
-- Stranice koje još nisu urađene prikazane su kao onemogućene (*soon*), da bi struktura bila vidljiva bez lažnih podataka.
-- Na malim ekranima bočni meni se otvara dugmetom **Menu** (`wwwroot/js/site.js`).
+- Stranice koje još nisu urađene prikazane su kao onemogućene (*uskoro*), da bi struktura bila vidljiva bez lažnih podataka.
+- Na malim ekranima bočni meni se otvara dugmetom **Meni** (`wwwroot/js/site.js`).
 - Razor automatski HTML-enkoduje sve izraze `@...`. To štiti od XSS napada kada budemo prikazivali opise ranjivosti iz OSV-a.
-- **Components** (Dan 3): izbor importa, 8 statističkih kartica, filteri, interaktivni graf (zoom, pomeranje, klik na čvor), panel detalja, lista ciklusa i upozorenja, tabela komponenti. Stranica ima stanje učitavanja i greške, a jasna napomena kaže da graf prikazuje *deklarisane* zavisnosti, a ne izvršavanje koda.
+- **Komponente** (Dan 3, `/Components`): izbor uvoza, 8 statističkih kartica, filteri, interaktivni graf (zoom, pomeranje, klik na čvor), panel detalja, lista ciklusa i upozorenja, tabela komponenti. Stranica ima stanje učitavanja i greške, a jasna napomena kaže da graf prikazuje *deklarisane* zavisnosti, a ne izvršavanje koda.
 - **Cytoscape.js 3.35.0** (MIT licenca) se služi **lokalno** iz `wwwroot/lib/cytoscape/`, bez CDN-a. Preuzet je sa zvaničnog npm registra, a SHA-512 integritet paketa je proveren pre upotrebe (`wwwroot/lib/cytoscape/SOURCE.txt`). Nema novih NuGet paketa.
 
 ## 5. Bezbednosne mere (trenutno stanje)
@@ -134,7 +136,7 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 | Pretnja | Zaštita |
 |---|---|
 | Ogroman fajl (iscrpljivanje memorije/diska) | limit 5 MB u validatoru (jasna poruka); web server odbija svaki zahtev veći od 10 MB (`RequestSizeLimit`, `RequestFormLimits`); JS proverava veličinu pre slanja |
-| Izvršavanje uploadovanog sadržaja | fajl se **nikad ne snima na disk** i **nikad ne izvršava**: čita se samo kao tekst/JSON u memoriji |
+| Izvršavanje otpremljenog sadržaja | fajl se **nikad ne snima na disk** i **nikad ne izvršava**: čita se samo kao tekst/JSON u memoriji |
 | Opasno ime fajla (`../../x.json`) | `SanitizeFileName` zadržava samo poslednji deo imena, uklanja kontrolne znakove i skraćuje na 255 znakova; ime služi **samo za prikaz** |
 | Duboko ugnježden JSON | `MaxDepth = 64` u `JsonDocument` |
 | Previše komponenti | najviše 10.000 komponenti |

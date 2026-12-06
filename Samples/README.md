@@ -2,7 +2,7 @@
 
 Ovi fajlovi su **demo podaci** za ručno testiranje i za automatske testove. Ne sadrže tajne ni lične podatke. Imena paketa su prava (npr. `lodash`), ali **fajlovi ne sadrže nikakve podatke o ranjivostima**; ranjivosti će se proveravati preko OSV.dev servisa od Dana 4.
 
-| Fajl | Namena | Očekivani rezultat importa |
+| Fajl | Namena | Očekivani rezultat uvoza |
 |---|---|---|
 | `valid-cyclonedx-1.5.json` | ispravan SBOM sa 6 komponenti (jedna je ugnježdena), 4 ekosistema | uspeh, 6 komponenti + koren |
 | `empty-sbom.json` | ispravan SBOM bez komponenti | uspeh, 0 komponenti, upozorenje |
@@ -24,7 +24,7 @@ Ovi fajlovi su **demo podaci** za ručno testiranje i za automatske testove. Ne 
 | Više putanja različite dužine | koren → express → qs (2) i koren → express → body-parser → qs (3) | `qs` ima dubinu **2** (najkraća) |
 | Tranzitivne zavisnosti | `body-parser` (2), `qs` (2), `debug` (3), `ms` (4) | 4 tranzitivne |
 | Ciklus | `debug` → `ms` → `debug` | 1 ciklus, SBOM se ne odbija |
-| Self-reference | `lodash` → `lodash` | ignorisano, upozorenje |
+| Samoreferenca (*self-reference*) | `lodash` → `lodash` | ignorisano, upozorenje |
 | Nedostajući `dependsOn` cilj | `express` → `pkg:npm/ghost@1.0.0` | veza ignorisana, `ghost` se **ne** izmišlja |
 | Nedostajući `ref` | stavka za `pkg:npm/phantom@2.0.0` | stavka ignorisana, upozorenje |
 | Duplirana veza | koren → express dva puta; dve stavke za `express` | 2 duplikata uklonjena, liste spojene |

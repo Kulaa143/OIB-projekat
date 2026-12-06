@@ -11,6 +11,8 @@ dotnet test
 - Framework: **xUnit**.
 - Testovi baze koriste **pravi SQLite u memoriji** (`Data Source=:memory:`), a ne EF „InMemory“ provajder. Razlog: samo pravi SQLite proverava strane ključeve, jedinstvene indekse i migracije, isto kao u aplikaciji.
 - Pomoćna klasa `TestDatabase` otvara konekciju, primenjuje migracije i pravi nove `AppDbContext` instance. Svaki test dobija svoju praznu bazu, pa testovi ne utiču jedan na drugi.
+- **Lokalizacija (2026-12-06):** poruke koje vidi korisnik prevedene su na srpski, pa testovi koji proveravaju tekst poruke sada očekuju srpski tekst (npr. `"\"ref\" je obavezan"`). Promenjeni su samo očekivani tekstovi, a ne logika testova ni aplikacije.
+- **Napomena:** ručne provere u browseru za Dan 2 i Dan 3 rađene su pre lokalizacije, pa citirane poruke (npr. „not a CycloneDX SBOM“) potiču iz tadašnjeg engleskog interfejsa. Provera srpskog interfejsa opisana je u odeljku „Ručna provera lokalizacije“.
 
 ## Postojeći testovi (Dan 1)
 
@@ -36,7 +38,7 @@ dotnet test
 | `RecentAnalyses_AreNewestFirst_AndLimited` | poslednje analize su sortirane od najnovije i ograničene na zadati broj |
 | `NegativeRecentCount_Throws` | neispravan ulaz se odbija |
 
-## Testovi za SBOM import (Dan 2)
+## Testovi za uvoz SBOM-a (Dan 2)
 
 Testovi koriste fajlove iz foldera `Samples/`. Test projekat ih kopira pored test DLL-a (`<None Include="..\..\Samples\*.json" ...>`), a čita ih pomoćna klasa `SampleFiles`. Manji, ciljani slučajevi pišu JSON direktno u testu.
 
@@ -81,8 +83,8 @@ Testovi koriste fajlove iz foldera `Samples/`. Test projekat ih kopira pored tes
 | `DuplicateComponents_AreSavedOnce` | duplikati se ne upisuju dva puta |
 
 ### Ručna provera u browseru (Dan 2)
-- Upload `valid-cyclonedx-1.5.json` → stranica *Import Details* sa 6 komponenti i ekosistemima npm, PyPI, NuGet i Maven.
-- Upload `package.json` sadržaja → crvena poruka „not a CycloneDX SBOM“, HTTP 400, ništa sačuvano.
+- Otpremanje `valid-cyclonedx-1.5.json` → stranica **Detalji uvoza** sa 6 komponenti i ekosistemima npm, PyPI, NuGet i Maven.
+- Otpremanje `package.json` sadržaja → crvena poruka „not a CycloneDX SBOM“, HTTP 400, ništa sačuvano.
 - Fajl od 6 MB (zaobiđena JS provera) → „The file is too large. Maximum allowed size is 5 MB.“
 - Fajl od 12 MB → web server prekida konekciju (vidi ograničenja u `PROJECT_STATUS.md`); ništa sačuvano.
 - `/Sbom/Details/999` → stranica „Error 404“.
@@ -91,7 +93,7 @@ Testovi koriste fajlove iz foldera `Samples/`. Test projekat ih kopira pored tes
 
 Ukupno **75 novih testova**. Svih 93 postojećih testova je zadržano. Jedna postojeća provera je promenjena, jer je Dan 3 namerno promenio ponašanje:
 
-> `SbomImportServiceTests.ValidSbom_SavesProjectRunAndComponents` je na Danu 2 proveravao `Assert.Null(lodash.Depth)` uz komentar „graph analysis is not part of the import“. Od Dana 3 import računa dubinu, a primer deklariše `demo-shop-api → lodash`, pa je očekivano `Assert.Equal(1, lodash.Depth)`. Ovo nije prilagođavanje testa da bi kod prošao, već je **zahtev Dana 3** (čuvanje izračunate dubine). Promena je obeležena komentarom u testu. Pomoćna metoda `CreateService` dobila je novi parametar konstruktora (`DependencyGraphAnalyzer`); očekivani rezultati ostalih testova nisu menjani.
+> `SbomImportServiceTests.ValidSbom_SavesProjectRunAndComponents` je na Danu 2 proveravao `Assert.Null(lodash.Depth)` uz komentar „graph analysis is not part of the uvoz“. Od Dana 3 uvoz računa dubinu, a primer deklariše `demo-shop-api → lodash`, pa je očekivano `Assert.Equal(1, lodash.Depth)`. Ovo nije prilagođavanje testa da bi kod prošao, već je **zahtev Dana 3** (čuvanje izračunate dubine). Promena je obeležena komentarom u testu. Pomoćna metoda `CreateService` dobila je novi parametar konstruktora (`DependencyGraphAnalyzer`); očekivani rezultati ostalih testova nisu menjani.
 
 ### `Graph/DependencyGraphAnalyzerTests.cs` (38 testova, bez baze)
 
@@ -105,7 +107,7 @@ Ukupno **75 novih testova**. Svih 93 postojećih testova je zadržano. Jedna pos
 | Koren bez zavisnosti / bez korena | `RootWithoutDependencies_AllOtherComponentsAreIsolated`, `OnlyRoot_NoComponents_Works`, `NoRoot_NoDepthIsCalculated_ConnectedComponentsAreUnreachable`, `RootKeyNotAmongComponents_IsTreatedAsMissingRoot`, `EmptyInput_GivesEmptyResult` |
 | Izolovane i nedostupne (odvojeno) | `IsolatedComponent_HasNoEdgesAtAll`, `UnreachableComponents_HaveEdgesButNoPathFromRoot`, `ComponentThatDependsOnReachableOne_ButIsNotReachableItself_IsUnreachable` |
 | Ciklusi | `SimpleCycle_IsDetected_AndDoesNotLoopForever`, `LongerCycle_RepresentativeCycleListsAllMembers`, `CycleThroughRoot_IsDetected_RootKeepsDepthZero`, `TwoSeparateCycles_AreBothCounted`, `CycleNotReachableFromRoot_IsStillDetected`, `DiamondWithoutCycle_IsNotReportedAsCycle`, `ManyCycles_TotalIsExact_ButRepresentativeCyclesAreCapped` |
-| Self-reference | `SelfReference_IsIgnoredAndReported_NotCountedAsCycle`, `RootSelfReference_IsIgnored` |
+| Samoreferenca | `SelfReference_IsIgnoredAndReported_NotCountedAsCycle`, `RootSelfReference_IsIgnored` |
 | Nedostajuće reference | `MissingDependsOnTarget_EdgeIsSkipped_ComponentIsNotInvented`, `MissingRef_EntryIsSkipped_IncludingItsDependsOn`, `MissingRefAndMissingDependsOn_AreCountedSeparately`, `SameMissingTargetDeclaredTwice_IsReportedOnce`, `ReferencesAreCaseSensitive_LikeCycloneDxBomRefs` |
 | Duplirane veze | `DuplicateEdgeInSameEntry_IsStoredOnce`, `TwoEntriesForSameRef_AreMerged` |
 | Ostalo | `LeafWithEmptyDependsOn_IsValid`, `Edges_KeepDeclarationOrder` |
@@ -130,24 +132,24 @@ Ukupno **75 novih testova**. Svih 93 postojećih testova je zadržano. Jedna pos
 | `ImportWarnings_AreStoredWithTheRun` | upozorenja se trajno čuvaju |
 | `SbomWithoutDependencies_SavesNoEdges_AndAllDepthsUnknown` | SBOM bez `dependencies` |
 | `InvalidDependencies_SaveNothing` | neispravna sekcija → ništa u bazi |
-| `FailureWhileSavingEdges_RollsBackComponentsAndRun` | **transakcija:** test SQLite okidač ruši upis grana, pa ne ostaje ni projekat, ni import, ni komponente |
-| `TwoImportsOfSameProject_HaveSeparateComponentsAndEdges` | nijedna grana ne povezuje komponente različitih importa |
+| `FailureWhileSavingEdges_RollsBackComponentsAndRun` | **transakcija:** test SQLite okidač ruši upis grana, pa ne ostaje ni projekat, ni uvoz, ni komponente |
+| `TwoImportsOfSameProject_HaveSeparateComponentsAndEdges` | nijedna grana ne povezuje komponente različitih uvoza |
 | `SameSbomImportedTwice_EachRunHasItsOwnCopyOfTheGraph` | isti fajl dva puta → dva nezavisna grafa |
 | `ReloadedGraph_HasCorrectStatistics` | statistika posle učitavanja iz baze |
 | `ReloadedDepths_MatchDepthsStoredAtImport` | ponovo izračunate dubine = sačuvane dubine |
 | `ReloadedGraph_NodeDetailsArePrepared` | kategorije, broj roditelja/dece, najkraća putanja, ciklične grane |
-| `OldRunWithoutDependencyData_IsShownAsUnknown` | import napravljen pre Dana 3 |
-| `UnknownRun_ReturnsNull`, `RunList_IsNewestFirst` | nepostojeći import, redosled liste |
-| `InlineSbom_SelfReferenceAndCycleOnly_IsImportedNotRejected` | ciklus i self-reference ne odbijaju SBOM |
+| `OldRunWithoutDependencyData_IsShownAsUnknown` | uvoz napravljen pre Dana 3 |
+| `UnknownRun_ReturnsNull`, `RunList_IsNewestFirst` | nepostojeći uvoz, redosled liste |
+| `InlineSbom_SelfReferenceAndCycleOnly_IsImportedNotRejected` | ciklus i samoreferenca ne odbijaju SBOM |
 
 ### Ručna provera u browseru (Dan 3, 2026-12-06)
-- Migracija `AddDependencyGraphInfo` je automatski primenjena na postojeću lokalnu bazu pri startu; stari importi su sačuvani.
-- Upload `graph-complex.json` → statistika: Components 11, Direct 3, Transitive 4, Unreachable 2, Isolated 2, Cycles 1, Missing refs 1, Missing dependsOn 1. To se tačno poklapa sa tabelom u `Samples/README.md`.
+- Migracija `AddDependencyGraphInfo` je automatski primenjena na postojeću lokalnu bazu pri startu; stari uvozi su sačuvani.
+- Otpremanje `graph-complex.json` → statistika: Components 11, Direct 3, Transitive 4, Unreachable 2, Isolated 2, Cycles 1, Missing refs 1, Missing dependsOn 1. To se tačno poklapa sa tabelom u `Samples/README.md`.
 - Graf: hijerarhija po dubini, ciklus `debug ↔ ms` crven i isprekidan; klik na čvor prikazuje detalje i najkraću putanju i ističe susede; točkić miša zumira.
 - Filteri (Transitive isključen, ekosistem PyPI, maksimalna dubina 1, Reset) menjaju graf i tabelu.
-- Upload `invalid-dependencies.json` → HTTP 400, poruka „"dependsOn" must be an array“, ništa sačuvano.
-- Stari import (pre Dana 3) → poruka „No dependency information“, sve komponente izolovane, nema izmišljenih veza.
-- *Import Details* prikazuje sačuvana upozorenja, kolonu Depth i dugme „View dependency graph“ (`/Components?runId=3`).
+- Otpremanje `invalid-dependencies.json` → HTTP 400, poruka „"dependsOn" must be an array“, ništa sačuvano.
+- Stari uvoz (pre Dana 3) → poruka „No dependency information“, sve komponente izolovane, nema izmišljenih veza.
+- **Detalji uvoza** prikazuje sačuvana upozorenja, kolonu Depth i dugme „View dependency graph“ (`/Components?runId=3`).
 - XSS: SBOM sa imenom `<img src=x onerror=alert(1)>` i referencom `<svg onload=alert(2)>` → sve prikazano kao tekst, 0 ubačenih HTML elemenata.
 - `/Components?runId=999` i `/Components/GraphData?runId=999` → 404.
 - Mobilni prikaz (375 px): bez horizontalnog skrolovanja, graf visine 420 px.
@@ -161,3 +163,16 @@ Ukupno **75 novih testova**. Svih 93 postojećih testova je zadržano. Jedna pos
 | 2026-12-05 | `dotnet test` | **93 prošlo, 0 palo, 0 preskočeno** (Dan 1: 12, Dan 2: 81) |
 | 2026-12-05 | `dotnet test DependencySecurityAnalyzer.sln` posle migracije na .NET 8 | **93 prošlo, 0 palo, 0 preskočeno** (net8.0) |
 | 2026-12-06 | `dotnet test DependencySecurityAnalyzer.sln` posle clean + restore + build (Dan 3) | **168 prošlo, 0 palo, 0 preskočeno** (Dan 1: 12, Dan 2: 81, Dan 3: 75) |
+| 2026-12-06 | `dotnet build` + `dotnet test DependencySecurityAnalyzer.sln` posle lokalizacije | **168 prošlo, 0 palo, 0 preskočeno**; build 0 upozorenja, 0 grešaka |
+
+## Ručna provera lokalizacije (2026-12-06)
+
+- Kontrolna tabla, Projekti, Otpremanje SBOM-a, Detalji uvoza i Komponente prikazuju srpski tekst; status `Imported` se prikazuje kao „Uvezeno“.
+- Novi uvoz `graph-complex.json` → poruka „SBOM je uspešno uvezen. Broj sačuvanih komponenti: 11.“, srpska upozorenja, ista statistika kao pre prevoda (11 / 3 / 4 / 2 / 2 / 1 / 1 / 1), pa je logika nepromenjena.
+- Serverske greške (HTTP 400): `invalid-dependencies.json` → „Neispravna zavisnost na dependencies[0]: "dependsOn" mora biti niz.“; `not-cyclonedx.json` → „Dokument nije CycloneDX SBOM: ...“; `invalid-json.json` → „Fajl nije ispravan JSON (problem blizu linije 9).“
+- JS provere: `.txt` fajl → „Podržani su samo CycloneDX JSON fajlovi (.json).“; fajl od 6 MB → „Fajl je prevelik. Najveća dozvoljena veličina je 5,0 MB.“
+- `/Sbom/Details/999` → „Tražena stranica nije pronađena.“ (HTTP 404).
+- Komponente: graf, legenda, panel detalja (Položaj, Zahtevaju je, Zavisi od, Najkraća deklarisana putanja, U ciklusu), filteri i tabela („Prikazano 11 od 11 komponenti“) na srpskom; oznake čvorova u grafu ostaju tehnički identifikatori (ime@verzija).
+- Naziv projekta „Lokalizacija čćšžđ ČĆŠŽĐ“ se ispravno čuva i prikazuje (UTF-8).
+- Mobilni prikaz (375 px): bez horizontalnog skrolovanja, dugme „Meni“ otvara bočni meni, kartice i tekst se uklapaju.
+- Pretraga pogleda, JS i C# stringova nije pronašla preostali engleski tekst namenjen korisniku.

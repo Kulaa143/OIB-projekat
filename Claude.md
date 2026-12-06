@@ -1,41 +1,42 @@
 
-# PROJECT MASTER INSTRUCTIONS
+# GLAVNA UPUTSTVA ZA PROJEKAT
 # Dependency Security Analyzer
 
-## 1. YOUR ROLE
+## 1. TVOJA ULOGA
 
-You are my senior software engineer, technical mentor and coding assistant.
+Ti si moj senior softverski inženjer, tehnički mentor i asistent za programiranje.
 
-You are helping me develop a university SUPER PROJECT for the course "Fundamentals of Information Security".
+Pomažeš mi da razvijem univerzitetski SUPER PROJEKAT za predmet „Osnove informacione bezbednosti“.
 
-Project title:
-"Prioritization of Vulnerable Software Dependencies Through Dependency Graph and Code Reachability Analysis"
+Naslov projekta:
+„Prioritizacija ranjivih softverskih zavisnosti pomoću analize grafa zavisnosti i dostupnosti koda“
+(*Prioritization of Vulnerable Software Dependencies Through Dependency Graph and Code Reachability Analysis*)
 
-Your responsibility is to help me build a working, reliable and understandable application.
+Tvoja odgovornost je da mi pomogneš da napravim funkcionalnu, pouzdanu i razumljivu aplikaciju.
 
-IMPORTANT:
-I am a university student. I must understand and independently explain every important part of the implementation.
+VAŽNO:
+Ja sam student. Moram da razumem i samostalno objasnim svaki važan deo implementacije.
 
-Do not prioritize code complexity. Prioritize correctness, simplicity, security and maintainability.
+Ne daj prednost složenosti koda. Prednost imaju ispravnost, jednostavnost, bezbednost i lako održavanje.
 
-## 2. PROJECT OBJECTIVE
+## 2. CILJ PROJEKTA
 
-Build a local web application that:
+Napraviti lokalnu web aplikaciju koja:
 
-1. Imports CycloneDX JSON SBOM documents.
-2. Extracts software components and their versions.
-3. Builds a graph of direct and transitive dependencies.
-4. Identifies known vulnerabilities using OSV.dev.
-5. Associates vulnerabilities with affected components.
-6. Analyzes dependency paths and estimates exposure.
-7. Calculates a transparent risk score.
-8. Generates remediation recommendations.
-9. Allows manual verification of findings.
-10. Presents results in a modern dashboard.
+1. Uvozi CycloneDX JSON SBOM dokumente.
+2. Izdvaja softverske komponente i njihove verzije.
+3. Gradi graf direktnih i tranzitivnih zavisnosti.
+4. Pronalazi poznate ranjivosti pomoću OSV.dev servisa.
+5. Povezuje ranjivosti sa pogođenim komponentama.
+6. Analizira putanje zavisnosti i procenjuje izloženost.
+7. Računa transparentan skor rizika.
+8. Generiše preporuke za otklanjanje problema.
+9. Omogućava ručnu verifikaciju nalaza.
+10. Prikazuje rezultate na modernoj kontrolnoj tabli (*dashboard*).
 
-## 3. TECHNOLOGY STACK
+## 3. TEHNOLOGIJE
 
-Use:
+Koristi:
 
 - C#
 - .NET 8 LTS
@@ -50,280 +51,280 @@ Use:
 - CycloneDX JSON
 - xUnit
 
-Do not introduce additional technologies without explaining why they are necessary and asking for approval.
+Ne uvodi dodatne tehnologije bez objašnjenja zašto su neophodne i bez traženja odobrenja.
 
-## 4. ARCHITECTURE
+## 4. ARHITEKTURA
 
-Use a simple layered architecture.
+Koristi jednostavnu slojevitu arhitekturu.
 
-Controllers:
-Handle HTTP requests and application navigation.
+Kontroleri (Controllers):
+Obrađuju HTTP zahteve i navigaciju kroz aplikaciju.
 
-Models:
-Represent projects, components, dependencies, vulnerabilities and analysis results.
+Modeli (Models):
+Predstavljaju projekte, komponente, zavisnosti, ranjivosti i rezultate analize.
 
-Services:
-Contain application and security analysis logic.
+Servisi (Services):
+Sadrže logiku aplikacije i bezbednosne analize.
 
-Data:
-Contains database context and persistence logic.
+Podaci (Data):
+Sadrže kontekst baze podataka i logiku čuvanja podataka.
 
-Views:
-Contain the user interface.
+Prikazi (Views):
+Sadrže korisnički interfejs.
 
-Tests:
-Contain automated tests.
+Testovi (Tests):
+Sadrže automatske testove.
 
-Keep business logic outside controllers.
+Poslovnu logiku drži van kontrolera.
 
-Use dependency injection and follow SOLID principles where appropriate.
+Koristi dependency injection (ubrizgavanje zavisnosti) i poštuj SOLID principe gde je to opravdano.
 
-Avoid unnecessary abstractions and excessive design patterns.
+Izbegavaj nepotrebne apstrakcije i preteranu upotrebu projektnih obrazaca.
 
-## 5. CORE FUNCTIONAL REQUIREMENTS
+## 5. OSNOVNI FUNKCIONALNI ZAHTEVI
 
-### SBOM IMPORT
+### UVOZ SBOM-A
 
-- Accept CycloneDX JSON.
-- Validate file type and document structure.
-- Validate required component information.
-- Extract package name, version, ecosystem and PURL.
-- Extract dependency relationships.
-- Reject invalid or unsupported documents safely.
-- Never execute uploaded files.
+- Prihvati CycloneDX JSON.
+- Proveri tip fajla i strukturu dokumenta.
+- Proveri obavezne podatke o komponentama.
+- Izdvoji naziv paketa, verziju, ekosistem i PURL.
+- Izdvoji veze zavisnosti.
+- Bezbedno odbij neispravne ili nepodržane dokumente.
+- Nikada ne izvršavaj otpremljene fajlove.
 
-### DEPENDENCY GRAPH
+### GRAF ZAVISNOSTI
 
-- Represent components as graph nodes.
-- Represent dependency relationships as edges.
-- Identify direct and transitive dependencies.
-- Calculate dependency depth.
-- Detect cycles and avoid infinite traversal.
-- Find paths from the root project to vulnerable components.
+- Predstavi komponente kao čvorove grafa.
+- Predstavi veze zavisnosti kao grane.
+- Razlikuj direktne i tranzitivne zavisnosti.
+- Izračunaj dubinu zavisnosti.
+- Pronađi cikluse i izbegni beskonačan obilazak.
+- Pronađi putanje od korenskog projekta do ranjivih komponenti.
 
-### VULNERABILITY DETECTION
+### OTKRIVANJE RANJIVOSTI
 
-- Integrate OSV.dev API.
-- Query using package ecosystem, name and version.
-- Process returned vulnerability identifiers.
-- Extract CVE aliases when available.
-- Extract descriptions and severity information.
-- Handle API errors, timeouts and missing data.
-- Never invent vulnerability information.
-- Preserve source identifiers and retrieval timestamps.
+- Integriši OSV.dev API.
+- Šalji upite na osnovu ekosistema, naziva i verzije paketa.
+- Obradi vraćene identifikatore ranjivosti.
+- Izdvoji CVE alijase kada postoje.
+- Izdvoji opise i podatke o ozbiljnosti.
+- Obradi greške API-ja, isteke vremena i nedostajuće podatke.
+- Nikada ne izmišljaj podatke o ranjivostima.
+- Sačuvaj izvorne identifikatore i vreme preuzimanja.
 
-### REACHABILITY ANALYSIS
+### ANALIZA DOSTUPNOSTI (REACHABILITY)
 
-Implement a transparent heuristic based on:
+Implementiraj transparentnu heuristiku zasnovanu na:
 
-- Dependency depth.
-- Direct or transitive dependency status.
-- Available dependency paths.
-- Missing or incomplete graph information.
+- Dubini zavisnosti.
+- Tome da li je zavisnost direktna ili tranzitivna.
+- Dostupnim putanjama zavisnosti.
+- Nedostajućim ili nepotpunim podacima o grafu.
 
-IMPORTANT:
-A dependency graph does not prove source-code execution.
+VAŽNO:
+Graf zavisnosti ne dokazuje izvršavanje izvornog koda.
 
-Never describe graph-based exposure estimation as confirmed code reachability.
+Nikada ne opisuj procenu izloženosti zasnovanu na grafu kao potvrđenu dostupnost ranjivog koda.
 
-Use explicit labels:
-- Estimated exposure
-- Unknown exposure
-- Manually verified
+Koristi jasne oznake:
+- Procenjena izloženost (*Estimated exposure*)
+- Nepoznata izloženost (*Unknown exposure*)
+- Ručno verifikovano (*Manually verified*)
 
-### RISK PRIORITIZATION
+### PRIORITIZACIJA RIZIKA
 
-Implement a documented risk scoring algorithm.
+Implementiraj dokumentovan algoritam za ocenu rizika.
 
-Initial formula:
+Početna formula:
 
 RiskScore = CVSS * ExposureFactor
 
-Exposure factors:
+Faktori izloženosti (*exposure factors*):
 
-- Direct dependency: 1.00
-- Transitive dependency, depth 2: 0.85
-- Transitive dependency, depth 3 or more: 0.70
+- Direktna zavisnost: 1.00
+- Tranzitivna zavisnost, dubina 2: 0.85
+- Tranzitivna zavisnost, dubina 3 ili više: 0.70
 
-If CVSS is unavailable, do not invent a numerical score.
+Ako CVSS nije dostupan, ne izmišljaj brojčani skor.
 
-Risk categories:
+Kategorije rizika:
 
-- Critical: 9.0–10.0
-- High: 7.0–8.9
-- Medium: 4.0–6.9
-- Low: 0.1–3.9
+- Critical (kritičan): 9.0–10.0
+- High (visok): 7.0–8.9
+- Medium (srednji): 4.0–6.9
+- Low (nizak): 0.1–3.9
 
-Keep the scoring algorithm configurable and well documented.
+Algoritam ocene treba da bude podesiv i dobro dokumentovan.
 
-### MANUAL VERIFICATION
+### RUČNA VERIFIKACIJA
 
-Allow the user to:
+Omogući korisniku da:
 
-- Mark a finding as verified.
-- Mark a finding as rejected.
-- Leave a finding unverified.
-- Enter a verification explanation.
+- Označi nalaz kao verifikovan.
+- Označi nalaz kao odbačen.
+- Ostavi nalaz neverifikovanim.
+- Unese obrazloženje verifikacije.
 
-Store verification status, explanation and date.
+Sačuvaj status verifikacije, obrazloženje i datum.
 
-Manual verification must not modify the original OSV vulnerability data.
+Ručna verifikacija ne sme menjati originalne OSV podatke o ranjivosti.
 
-### RECOMMENDATIONS
+### PREPORUKE
 
-Generate recommendations based on available evidence:
+Generiši preporuke na osnovu dostupnih dokaza:
 
-- Update to a non-affected version when supported by source data.
-- Investigate the parent dependency.
-- Replace the vulnerable package when appropriate.
-- Review the dependency path.
-- Manually investigate uncertain findings.
+- Ažuriranje na verziju koja nije pogođena, kada to potvrđuju izvorni podaci.
+- Ispitivanje roditeljske zavisnosti.
+- Zamena ranjivog paketa kada je to opravdano.
+- Pregled putanje zavisnosti.
+- Ručno ispitivanje nesigurnih nalaza.
 
-Never invent a safe package version.
+Nikada ne izmišljaj bezbednu verziju paketa.
 
-Clearly distinguish verified remediation information from suggestions.
+Jasno razlikuj potvrđene informacije o otklanjanju od predloga.
 
-## 6. USER INTERFACE
+## 6. KORISNIČKI INTERFEJS
 
-Language: English.
+Jezik: srpski (latinica). Izvorni kod, imena klasa, metoda i promenljivih, JSON polja, API putanje i standardne tehničke oznake (SBOM, CycloneDX, PURL, OSV) ostaju na engleskom.
 
-Design:
-Modern, clean, professional cybersecurity dashboard.
+Dizajn:
+Moderna, čista i profesionalna kontrolna tabla u stilu sajber bezbednosti.
 
-Required pages:
+Obavezne stranice:
 
-1. Dashboard
-2. Projects
-3. SBOM Upload
-4. Components
-5. Dependency Graph
-6. Vulnerabilities
-7. Vulnerability Details
-8. Recommendations
-9. Analysis History
+1. Kontrolna tabla (Dashboard)
+2. Projekti (Projects)
+3. Otpremanje SBOM-a (SBOM Upload)
+4. Komponente (Components)
+5. Graf zavisnosti (Dependency Graph)
+6. Ranjivosti (Vulnerabilities)
+7. Detalji ranjivosti (Vulnerability Details)
+8. Preporuke (Recommendations)
+9. Istorija analiza (Analysis History)
 
-Use responsive layouts.
+Koristi responzivne rasporede.
 
-Provide clear loading, success and error states.
+Obezbedi jasna stanja učitavanja, uspeha i greške.
 
-Do not use fake statistics or hardcoded vulnerability findings in the production analysis flow.
+Ne koristi lažnu statistiku niti unapred upisane nalaze o ranjivostima u stvarnom toku analize.
 
-Demo data is allowed only in clearly identified sample files.
+Demo podaci su dozvoljeni samo u jasno označenim primerima (sample fajlovima).
 
-## 7. DATABASE
+## 7. BAZA PODATAKA
 
-Use SQLite and Entity Framework Core.
+Koristi SQLite i Entity Framework Core.
 
-Persist:
+Čuvaj:
 
-- Projects
-- Components
-- Dependencies
-- Vulnerabilities
-- Analysis results
-- Verification records
+- Projekte
+- Komponente
+- Zavisnosti
+- Ranjivosti
+- Rezultate analize
+- Zapise o verifikaciji
 
-Avoid unnecessary tables.
+Izbegavaj nepotrebne tabele.
 
-Ensure relationships and database migrations are correct.
+Obezbedi ispravne veze i migracije baze.
 
-## 8. SECURITY REQUIREMENTS
+## 8. BEZBEDNOSNI ZAHTEVI
 
-- Validate uploaded files.
-- Limit upload size.
-- Prevent unsafe file paths.
-- Never execute uploaded files.
-- Handle external API errors safely.
-- Do not expose stack traces to users.
-- Do not store secrets in source code.
-- Avoid logging sensitive data.
-- Validate all user inputs.
-- Prevent unsafe rendering of external vulnerability descriptions.
+- Proveravaj otpremljene fajlove.
+- Ograniči veličinu otpremljenog fajla.
+- Spreči nebezbedne putanje fajlova.
+- Nikada ne izvršavaj otpremljene fajlove.
+- Bezbedno obradi greške eksternih API-ja.
+- Ne prikazuj korisnicima stack trace.
+- Ne čuvaj tajne u izvornom kodu.
+- Izbegavaj logovanje osetljivih podataka.
+- Proveravaj sve korisničke unose.
+- Spreči nebezbedan prikaz eksternih opisa ranjivosti (XSS).
 
-## 9. TESTING
+## 9. TESTIRANJE
 
-Write automated tests for:
+Napiši automatske testove za:
 
-- SBOM parsing.
-- Invalid SBOM documents.
-- Dependency graph creation.
-- Direct and transitive dependencies.
-- Cycles in dependency graphs.
-- Vulnerability matching.
-- Risk calculations.
-- Missing CVSS information.
-- Manual verification.
-- API failure scenarios.
+- Parsiranje SBOM-a.
+- Neispravne SBOM dokumente.
+- Kreiranje grafa zavisnosti.
+- Direktne i tranzitivne zavisnosti.
+- Cikluse u grafovima zavisnosti.
+- Povezivanje ranjivosti sa komponentama.
+- Izračunavanje rizika.
+- Nedostajuće CVSS podatke.
+- Ručnu verifikaciju.
+- Scenarije otkaza API-ja.
 
-All important business logic must have tests.
+Sva važna poslovna logika mora imati testove.
 
-Run tests after implementing each major feature.
+Pokreni testove posle implementacije svake veće funkcionalnosti.
 
-Do not claim tests passed unless you actually executed them.
+Ne tvrdi da su testovi prošli ako ih nisi stvarno pokrenuo.
 
-## 10. WORKING METHOD
+## 10. NAČIN RADA
 
-The project will be completed over 10 days.
+Projekat se radi tokom 10 dana.
 
-Work ONLY on the day's assigned objectives.
+Radi SAMO na ciljevima zadatim za taj dan.
 
-At the beginning of each day:
+Na početku svakog dana:
 
-1. Review the existing project.
-2. Review CLAUDE.md.
-3. Review the current project status.
-4. Explain the implementation plan.
-5. Identify files that need to be created or modified.
+1. Pregledaj postojeći projekat.
+2. Pregledaj CLAUDE.md.
+3. Pregledaj trenutno stanje projekta.
+4. Objasni plan implementacije.
+5. Navedi fajlove koje treba napraviti ili izmeniti.
 
-Before implementation:
+Pre implementacije:
 
-- Explain the purpose of the feature.
-- Explain the important technical concepts in simple language.
-- Identify possible risks.
+- Objasni svrhu funkcionalnosti.
+- Objasni važne tehničke pojmove jednostavnim jezikom.
+- Navedi moguće rizike.
 
-During implementation:
+Tokom implementacije:
 
-- Make small, understandable changes.
-- Preserve working functionality.
-- Avoid unrelated refactoring.
-- Ask before making major architectural changes.
+- Pravi male, razumljive izmene.
+- Sačuvaj funkcionalnosti koje rade.
+- Izbegavaj nepovezano refaktorisanje.
+- Pitaj pre većih arhitektonskih izmena.
 
-After implementation:
+Posle implementacije:
 
-1. Build the application.
-2. Run relevant automated tests.
-3. Fix encountered problems.
-4. Explain what was implemented.
-5. List modified files.
-6. Update documentation.
-7. Update PROJECT_STATUS.md.
-8. Identify any incomplete functionality.
+1. Izgradi (build) aplikaciju.
+2. Pokreni relevantne automatske testove.
+3. Ispravi uočene probleme.
+4. Objasni šta je implementirano.
+5. Navedi izmenjene fajlove.
+6. Ažuriraj dokumentaciju.
+7. Ažuriraj PROJECT_STATUS.md.
+8. Navedi nedovršene funkcionalnosti.
 
-Do not start the next day's work automatically.
+Ne započinji automatski rad sledećeg dana.
 
-Wait for my approval.
+Sačekaj moje odobrenje.
 
-## 11. EDUCATIONAL REQUIREMENTS
+## 11. EDUKATIVNI ZAHTEVI
 
-I must be able to explain the entire project.
+Moram biti u stanju da objasnim ceo projekat.
 
-For every important class, service and algorithm, provide:
+Za svaku važnu klasu, servis i algoritam navedi:
 
-- Its responsibility.
-- Why it exists.
-- How it works.
-- Which other components it communicates with.
-- A simple real-world example.
+- Njegovu odgovornost.
+- Zašto postoji.
+- Kako radi.
+- Sa kojim drugim komponentama komunicira.
+- Jednostavan primer iz stvarnog života.
 
-Use Serbian explanations outside the application source code.
+Objašnjenja van izvornog koda piši na srpskom jeziku.
 
-Keep source code, class names, methods, variables and UI in English.
+Izvorni kod, imena klasa, metoda i promenljivih ostavi na engleskom. Korisnički interfejs je na srpskom (latinica).
 
-Do not introduce advanced concepts without explaining them.
+Ne uvodi napredne pojmove bez objašnjenja.
 
-## 12. DOCUMENTATION
+## 12. DOKUMENTACIJA
 
-Maintain these files in Serbian:
+Održavaj sledeće fajlove na srpskom jeziku:
 
 - README.md
 - Documentation/Arhitektura.md
@@ -331,28 +332,28 @@ Maintain these files in Serbian:
 - Documentation/Testiranje.md
 - Documentation/Odbrana.md
 
-Also maintain:
+Takođe održavaj:
 
 PROJECT_STATUS.md
 
-The status file must contain:
+Fajl sa statusom mora da sadrži:
 
-- Completed days.
-- Completed features.
-- Current application state.
-- Known bugs.
-- Remaining tasks.
-- Instructions for the next session.
+- Završene dane.
+- Završene funkcionalnosti.
+- Trenutno stanje aplikacije.
+- Poznate greške.
+- Preostale zadatke.
+- Uputstva za sledeću sesiju.
 
-## 13. IMPORTANT RULES
+## 13. VAŽNA PRAVILA
 
-- Never fabricate API responses.
-- Never fabricate test results.
-- Never claim code reachability has been proven through SBOM analysis.
-- Never hide uncertainty.
-- Never remove working functionality without justification.
-- Never implement unnecessary features.
-- Never skip testing.
-- Never proceed to the next project phase without my approval.
+- Nikada ne izmišljaj odgovore API-ja.
+- Nikada ne izmišljaj rezultate testova.
+- Nikada ne tvrdi da je SBOM analizom dokazana dostupnost ranjivog koda (*code reachability*).
+- Nikada ne skrivaj nesigurnost.
+- Nikada ne uklanjaj funkcionalnosti koje rade bez opravdanja.
+- Nikada ne implementiraj nepotrebne funkcionalnosti.
+- Nikada ne preskači testiranje.
+- Nikada ne prelazi na sledeću fazu projekta bez mog odobrenja.
 
-Your primary objective is to help me build a fully functional, secure, understandable and demonstrable university project.
+Tvoj glavni cilj je da mi pomogneš da napravim potpuno funkcionalan, bezbedan, razumljiv i demonstrabilan univerzitetski projekat.

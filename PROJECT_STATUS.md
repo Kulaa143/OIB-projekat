@@ -1,14 +1,15 @@
-# PROJECT STATUS — Dependency Security Analyzer
+# STANJE PROJEKTA — Dependency Security Analyzer
 
 **Rok za predaju:** 14. decembar 2026.
-**Poslednje ažuriranje:** 6. decembar 2026. (Dan 3: graf zavisnosti)
+**Poslednje ažuriranje:** 6. decembar 2026. (lokalizacija interfejsa i dokumentacije na srpski)
 
 ## Završeni dani
 
-- [x] **Dan 1 (2026-12-04):** okruženje, struktura projekta, modeli, baza, DI, osnovni Dashboard (commit `63235a4`, na GitHub-u)
-- [x] **Dan 2 (2026-12-05):** upload i parsiranje CycloneDX JSON SBOM-a (commit `44e6ebb`, na GitHub-u)
+- [x] **Dan 1 (2026-12-04):** okruženje, struktura projekta, modeli, baza, DI, osnovna kontrolna tabla (commit `63235a4`, na GitHub-u)
+- [x] **Dan 2 (2026-12-05):** otpremanje i parsiranje CycloneDX JSON SBOM-a (commit `44e6ebb`, na GitHub-u)
 - [x] **Migracija na .NET 8 LTS (2026-12-05):** projekat premešten na `D:\DependencySecurityAnalyzer`, klasični `.sln`, .NET 10 → .NET 8 (commit-ovi `78ad41d` i `72542de`, na GitHub-u)
-- [x] **Dan 3 (2026-12-06):** graf zavisnosti, stranica Components. **Sve provere su izvršene** (clean, restore, build, 168 testova, migracije, browser). **Još nije commit-ovano**, jer se čeka odobrenje.
+- [x] **Dan 3 (2026-12-06):** graf zavisnosti, stranica Komponente (commit `2d25d9b`, na GitHub-u)
+- [x] **Lokalizacija (2026-12-06):** korisnički interfejs i dokumentacija prevedeni na srpski (latinica). Build, 168 testova i provera u browseru su izvršeni. **Nije commit-ovano**; čeka se odobrenje.
 
 ## Završene funkcionalnosti
 
@@ -16,10 +17,10 @@
 - Git (2.56.1); solution sa web i test projektom
 - EF Core + SQLite, automatska primena migracija na startu
 - Modeli: `Project`, `AnalysisRun`, `Component`, `Dependency`, `Vulnerability`, `Finding`
-- Dashboard sa stvarnim brojevima iz baze, responzivni layout, generička stranica za grešku
+- Kontrolna tabla sa stvarnim brojevima iz baze, responzivni raspored, generička stranica za grešku
 
 ### Dan 2
-- Stranica **SBOM Upload** (`/Sbom/Upload`): naziv projekta + `.json` fajl, stanje učitavanja, jasne poruke o greškama
+- Stranica **Otpremanje SBOM-a** (`/Sbom/Upload`): naziv projekta + `.json` fajl, stanje učitavanja, jasne poruke o greškama
 - `SbomFileValidator`: fajl postoji, nije prazan, ≤ 5 MB (podesivo), ekstenzija `.json`, čišćenje imena fajla
 - `CycloneDxParser`:
   - bezbedno JSON parsiranje (MaxDepth 64);
@@ -29,7 +30,7 @@
 - `EcosystemResolver`: OSV ekosistem iz PURL tipa
 - Pravilo stabilnog identifikatora (bom-ref → PURL → name@version) i pravilo duplikata
 - `SbomImportService`: validacija → parsiranje → upis u jednoj transakciji
-- Stranice **Import Details** i **Projects**; prijateljska stranica za HTTP greške
+- Stranice **Detalji uvoza** i **Projekti**; prijateljska stranica za HTTP greške
 
 ### Migracija na .NET 8 (2026-12-05)
 - `net10.0` → `net8.0`, EF Core 8.0.34, `global.json` bira .NET 8 SDK, `UseStaticFiles()` umesto `MapStaticAssets()`
@@ -39,80 +40,85 @@
 - **Parser:** čita CycloneDX `dependencies` (`ref` → `dependsOn`) uz strogu proveru strukture; neispravna struktura odbija SBOM. Uveden je limit od 100.000 referenci (`SbomUpload:MaxDependencies`). Pravila iz Dana 2 su očuvana, uključujući odbijanje konfliktnih bom-ref vrednosti.
 - **`DependencyGraphAnalyzer`** (u memoriji, bez baze):
   - grane samo iz eksplicitnih deklaracija;
-  - odvojene kategorije problema: nedostajući `ref`, nedostajući `dependsOn` cilj, self-reference, duplirane veze, spojene stavke istog `ref`-a;
+  - odvojene kategorije problema: nedostajući `ref`, nedostajući `dependsOn` cilj, samoreferenca, duplirane veze, spojene stavke istog `ref`-a;
   - **BFS** daje najkraću dubinu i najkraću putanju od korena;
-  - klasifikacija Root / Direct / Transitive / Unreachable / Isolated;
+  - klasifikacija Root / Direct / Transitive / Unreachable / Isolated (u interfejsu: korenska, direktna, tranzitivna, nedostupna, izolovana);
   - **iterativni DFS sa tri boje** daje ciklične grane i reprezentativne cikluse (bez nabrajanja svih putanja);
   - složenost O(V + E), bez rekurzije.
-- **Import:** komponente, grane, dubine i upozorenja se upisuju **jednom transakcijom**. Upozorenja se sada trajno čuvaju (`AnalysisRun.ImportWarnings`), pa se vide i kasnije, a ne samo jednom posle upload-a.
+- **Uvoz:** komponente, grane, dubine i upozorenja se upisuju **jednom transakcijom**. Upozorenja se trajno čuvaju (`AnalysisRun.ImportWarnings`).
 - **Migracija `AddDependencyGraphInfo`:** `AnalysisRun` dobija `HasDependencyData`, `MissingRefCount`, `MissingDependsOnCount`, `SelfReferenceCount`, `DuplicateDependencyCount` i `ImportWarnings`. Nove tabele nisu dodate.
 - **`ComponentGraphService`:** učitava graf iz baze (3 upita, bez N+1), ponovo računa kategorije, cikluse i putanje, i priprema statistiku.
-- **Stranica Components** (`/Components?runId=N`):
-  - izbor importa i 8 statističkih kartica;
-  - interaktivni graf (Cytoscape.js): hijerarhija po dubini, boje po kategoriji, crvene ciklične grane, zoom, pomeranje, klik na čvor;
-  - panel detalja (PURL, verzija, ekosistem, dubina, roditelji, zavisnosti, najkraća putanja, ciklus);
-  - filteri (direktne, tranzitivne, nedostupne, izolovane, ekosistem, maksimalna dubina) i tabela;
-  - stanja učitavanja i greške;
-  - napomena „Declared dependencies, not code reachability“.
+- **Stranica Komponente** (`/Components?runId=N`): izbor uvoza, 8 statističkih kartica, interaktivni graf (Cytoscape.js), panel detalja, filteri, tabela, stanja učitavanja i greške, napomena „Deklarisane zavisnosti, a ne dostupnost ranjivog koda.“
 - **JSON endpoint** `/Components/GraphData?runId=N`.
-- **Import Details:** kolona Depth, trajna upozorenja, informacija o postojanju dependency podataka, dugme „View dependency graph“.
-- Stavka **Components** u meniju je aktivna.
-- **Cytoscape.js 3.35.0** (MIT): preuzet sa npm registra uz proveru SHA-512 integriteta, služi se lokalno (`wwwroot/lib/cytoscape/`, uz `LICENSE` i `SOURCE.txt`).
-- **Novi primeri:** `Samples/graph-complex.json` (svi posebni slučajevi) i `Samples/invalid-dependencies.json`.
+- **Detalji uvoza:** kolona Dubina, trajna upozorenja, podatak o postojanju sekcije `dependencies`, dugme „Prikaži graf zavisnosti“.
+- **Cytoscape.js 3.35.0** (MIT): preuzet sa npm registra uz proveru SHA-512 integriteta, služi se lokalno (`wwwroot/lib/cytoscape/`).
+- **Novi primeri:** `Samples/graph-complex.json` i `Samples/invalid-dependencies.json`.
+
+### Lokalizacija na srpski (2026-12-06)
+- **Interfejs:** meni, Kontrolna tabla, Projekti, Otpremanje SBOM-a, Detalji uvoza, Komponente, stranice za grešku/404; naslovi, kartice, tabele, dugmad, filteri, opisi (tooltip), poruke o uspehu/grešci, stanja učitavanja i prazna stanja. `<html lang="sr-Latn">`.
+- **Poruke servisa:** sve poruke koje korisnik vidi (`SbomFileValidator`, `CycloneDxParser`, `SbomImportService`, `DependencyGraphAnalyzer.DescribeIssues`, `HomeController.Status`, `SbomController`) i JS poruke (`sbom-upload.js`, `components-graph.js`).
+- **Prikaz enum vrednosti:** novi `Models/DisplayText.cs` (status analize, npr. `Imported` → „Uvezeno“) i `POSITION_LABELS` u `components-graph.js` (npr. `Direct` → „Direktna“). Vrednosti u bazi i logici ostaju na engleskom.
+- **Raspored:** panel detalja komponente ima širu kolonu oznaka (`col-5`), jer su srpske oznake duže.
+- **Testovi:** promenjeni su samo očekivani tekstovi poruka u 6 test fajlova; logika testova i aplikacije nije menjana.
+- **Dokumentacija:** `CLAUDE.md` preveden na srpski (pravilo o jeziku interfejsa promenjeno u „srpski, latinica“); `README.md` (dodati osnovni pojmovi), `Documentation/*.md` (ujednačeni termini: uvoz, otpremanje, samoreferenca, nazivi stranica; rečnik pojmova u `Odbrana.md`; odeljak o lokalizaciji u `Arhitektura.md`), `Samples/README.md`.
+- **Na engleskom namerno ostaju:** imena klasa/metoda/promenljivih, JSON polja (`ref`, `dependsOn`, `bom-ref`), API putanje, tabele/kolone, enum vrednosti, standardni nazivi (SBOM, CycloneDX, PURL, OSV, CVE, CVSS, JSON, BFS, DFS), nazivi ekosistema (npm, PyPI, NuGet, Maven), CycloneDX tipovi komponenti (`library`, `application`), naziv proizvoda „Dependency Security Analyzer“, „UTC“, „Status“.
 
 ## Trenutno stanje aplikacije
 
 - **Okruženje:** lokacija `D:\DependencySecurityAnalyzer`; cilj **.NET 8 (`net8.0`)**, SDK 8.0.202, runtime 8.0.3.
-- **Build (2026-12-06):** `dotnet clean` + `dotnet restore` + `dotnet build DependencySecurityAnalyzer.sln` daju 0 upozorenja, 0 grešaka.
-- **Testovi (2026-12-06):** `dotnet test DependencySecurityAnalyzer.sln` daje **168/168 prošlo** (93 postojeća + 75 novih).
-- **Migracije:** `InitialCreate`, `AddComponentType`, `AddDependencyGraphInfo`. `has-pending-model-changes` kaže da nema razlika. Nova migracija je automatski primenjena na lokalnu bazu.
-- **Ručna browser provera (2026-12-06):** Components stranica, graf, filteri, panel detalja, stari import bez podataka, XSS pokušaj, 404, mobilni prikaz, konzola bez grešaka (detalji u `Documentation/Testiranje.md`).
-- **Test podaci u lokalnoj bazi:** projekti „Demo Shop“ (2 importa iz Dana 2), „Graph Demo“ (importi #3 i #4) i „XSS Test“ (import #5, ime komponente namerno sadrži HTML). To su uzorci iz ručnih provera, a ne lažna statistika. Mogu se obrisati brisanjem fajla `src/DependencySecurityAnalyzer.Web/dependency-analyzer.db`; baza se ponovo kreira pri startu.
+- **Build (2026-12-06, posle lokalizacije):** `dotnet test DependencySecurityAnalyzer.sln` (uključuje build) bez grešaka.
+- **Testovi (2026-12-06, posle lokalizacije):** **168/168 prošlo**.
+- **Migracije:** `InitialCreate`, `AddComponentType`, `AddDependencyGraphInfo`. Lokalizacija ne menja bazu.
+- **Ručna browser provera lokalizacije (2026-12-06):** Kontrolna tabla, Projekti, Otpremanje SBOM-a, Detalji uvoza, Komponente (graf, panel detalja, filteri, tabela), poruka o uspehu, serverske greške (neispravan JSON, ne-CycloneDX, neispravan `dependsOn`), JS greške (pogrešna ekstenzija, fajl > 5 MB), 404 stranica, mobilni prikaz (375 px, bez horizontalnog skrolovanja, meni „Meni“), prikaz slova čćšžđ ČĆŠŽĐ.
+- **Test podaci u lokalnoj bazi:** projekti „Demo Shop“, „Graph Demo“, „XSS Test“ (uvozi #1–#5) i dva uvoza iz provere lokalizacije (#6 i #7). Uvoz #6 ima pokvaren naziv projekta („Lokalizacija cc��d“), jer je curl u Windows komandnoj liniji poslao naziv u pogrešnom kodiranju; uvoz #7, poslat kao UTF-8, prikazuje „Lokalizacija čćšžđ ČĆŠŽĐ“ ispravno. Svi su uzorci, a ne lažna statistika; brišu se brisanjem fajla `src/DependencySecurityAnalyzer.Web/dependency-analyzer.db`.
 
 ## Poznati problemi / ograničenja
 
 - **Graf ≠ izvršavanje koda:** dubina i putanje opisuju **deklarisane** zavisnosti iz SBOM-a, a ne dokaz da se kod izvršava. Ovo je namerno ograničenje metode i jasno je naznačeno u interfejsu.
+- **Stara upozorenja na engleskom:** upozorenja uvoza se čuvaju u bazi u trenutku uvoza, pa uvozi napravljeni pre lokalizacije (#1–#5) i dalje prikazuju engleska upozorenja. Postojeći podaci namerno nisu menjani; novi uvozi imaju srpska upozorenja.
+- **Kontrola za izbor fajla:** tekst dugmeta („Choose file“ / „Одабери фајл“) ispisuje sam browser prema jeziku operativnog sistema i ne može se prevesti bez zamene kontrole.
+- **HTML entiteti:** Razor podrazumevano kodira slova č, ć, š, ž, đ kao HTML entitete (npr. `&#x161;`). Browser ih prikazuje ispravno; to nije greška.
 - **Ciklusi:** broj ciklusa je broj povratnih grana koje DFS nađe. Prikazuje se jedan reprezentativni ciklus po povratnoj grani (najviše 100), a ne sve moguće ciklične putanje.
 - **Najkraća putanja:** prikazuje se jedna najkraća putanja; sve putanje se ne nabrajaju.
-- **Odsutna stavka vs. prazan `dependsOn`:** komponenta bez ijedne veze prikazuje se kao Isolated. Aplikacija ne razlikuje „komponenta nema svoju stavku u `dependencies`“ od „komponenta ima stavku sa praznim `dependsOn`“ (u oba slučaja nema izlaznih grana). Ulazne grane se normalno vide.
-- **Stari importi:** importi napravljeni pre Dana 3 nemaju grane (`HasDependencyData = false`). Stranica to jasno kaže; za graf treba ponovo učitati SBOM.
-- **Veliki grafovi:** graf sa više od 1500 komponenti se ne crta automatski (dugme „Draw graph anyway“); tabela i statistika rade uvek.
-- **Sortiranje:** tabela komponenti sortira imena kako ih vraća SQLite (velika slova pre malih, npr. „Newtonsoft.Json“ pre „express“).
-- **Sidebar:** stavka „Dependency Graph“ je i dalje *soon*. Graf je za sada na stranici Components; predlog je da Dan 7 nadogradi ovaj graf označavanjem ranjivih čvorova.
-- **Fajl veći od 10 MB:** web server prekida konekciju pre koda aplikacije (browser prikazuje grešku konekcije). Ništa se ne čuva.
-- Ekosistem za OS pakete (`pkg:deb`, `pkg:rpm`, `pkg:apk`) i `pkg:generic` je namerno „Unknown“.
+- **Odsutna stavka vs. prazan `dependsOn`:** komponenta bez ijedne veze prikazuje se kao izolovana; aplikacija ne razlikuje ova dva slučaja.
+- **Stari uvozi:** uvozi napravljeni pre Dana 3 nemaju grane (`HasDependencyData = false`). Stranica to jasno kaže; za graf treba ponovo učitati SBOM.
+- **Veliki grafovi:** graf sa više od 1500 komponenti se ne crta automatski (dugme „Ipak nacrtaj graf“); tabela i statistika rade uvek.
+- **Sortiranje:** tabela komponenti sortira imena kako ih vraća SQLite (velika slova pre malih).
+- **Meni:** stavka „Graf zavisnosti“ je i dalje *uskoro*. Graf je za sada na stranici Komponente; predlog je da Dan 7 nadogradi ovaj graf označavanjem ranjivih čvorova.
+- **Fajl veći od 10 MB:** web server prekida konekciju pre koda aplikacije. Ništa se ne čuva.
+- Ekosistem za OS pakete (`pkg:deb`, `pkg:rpm`, `pkg:apk`) i `pkg:generic` je namerno nepoznat.
 - Podržan je samo CycloneDX **JSON** 1.4–1.6 (ne XML, ne SPDX).
 - Ime projekta se poredi tačno (osetljivo na velika i mala slova).
 - Nema brisanja projekata iz interfejsa.
-- **Disk C: je kritično pun** (oko **36 MB** slobodno 2026-12-06). `%TEMP%` sadrži oko 470 MB ostataka Visual Studio-a i VS Code-a (`vscode-stable-user-x64` oko 270 MB, `VSTelem` oko 196 MB). Nisu obrisani bez odobrenja. Tokom Dana 3 privremeni fajlovi build-a su preusmereni na `D:\dsa-temp`.
+- **Disk C: je kritično pun** (oko **40 MB** slobodno 2026-12-06). `%TEMP%` sadrži oko 470 MB ostataka Visual Studio-a i VS Code-a. Nisu obrisani bez odobrenja. Privremeni fajlovi build-a se preusmeravaju na `D:\dsa-temp`.
 - Instalirani .NET 8 je stariji (SDK 8.0.202, runtime 8.0.3) i nema najnovije bezbednosne zakrpe; treba ga ažurirati kada bude prostora na C:.
-- Pri prvom pokretanju posle migracije na .NET 8 log je jednom prijavio grešku konekcije ka SQLite bazi. Nije se ponovila (ni na Danu 3), a uzrok nije utvrđen.
 
 ## Plan po danima
 
 | Dan | Datum | Cilj |
 |---|---|---|
-| 1 | 04.12. | ✅ Postavka projekta, modeli, baza, Dashboard |
-| 2 | 05.12. | ✅ Projects stranica + SBOM Upload + CycloneDX JSON parser + testovi |
-| 3 | 06.12. | ✅ Graf zavisnosti: `dependencies`, direktne/tranzitivne, BFS dubina, ciklusi, putanje + Components stranica (Cytoscape.js) + testovi |
+| 1 | 04.12. | ✅ Postavka projekta, modeli, baza, Kontrolna tabla |
+| 2 | 05.12. | ✅ Projekti + Otpremanje SBOM-a + CycloneDX JSON parser + testovi |
+| 3 | 06.12. | ✅ Graf zavisnosti: `dependencies`, direktne/tranzitivne, BFS dubina, ciklusi, putanje + stranica Komponente (Cytoscape.js) + testovi |
+| — | 06.12. | ✅ Lokalizacija interfejsa i dokumentacije na srpski (latinica) |
 | 4 | 07.12. | OSV.dev klijent: upiti, CVE alijasi, CVSS, greške/timeout + testovi |
 | 5 | 08.12. | Procena izloženosti (koristi `Depth`/`HasDependencyData`) + podesivi risk scoring + testovi |
-| 6 | 09.12. | Vulnerabilities lista + detalji + ručna verifikacija + testovi |
-| 7 | 10.12. | Recommendations + označavanje ranjivih čvorova u grafu (Dependency Graph) |
-| 8 | 11.12. | Dashboard grafici (Chart.js) + Analysis History + stanja učitavanja/grešaka |
+| 6 | 09.12. | Ranjivosti (lista) + Detalji ranjivosti + ručna verifikacija + testovi |
+| 7 | 10.12. | Preporuke + označavanje ranjivih čvorova u grafu (Graf zavisnosti) |
+| 8 | 11.12. | Grafici na kontrolnoj tabli (Chart.js) + Istorija analiza + stanja učitavanja/grešaka |
 | 9 | 12.12. | Bezbednosno ojačavanje, end-to-end test sa primer SBOM fajlovima |
 | 10 | 13.12. | Završna dokumentacija, priprema odbrane, završna provera |
 
 ## Preostali zadaci
 
-- Commit i push Dana 3 (čeka odobrenje).
-- Sve stavke za Dan 4–10 iz tabele iznad.
+- Commit lokalizacije (čeka odobrenje).
+- Sve stavke za Dan 4–10 iz tabele iznad. **Sav novi tekst u interfejsu pisati na srpskom (latinica).**
 - Osloboditi prostor na disku C: (čeka odobrenje).
 
 ## Uputstvo za sledeću sesiju
 
 1. Pročitati `CLAUDE.md` i ovaj fajl.
-2. Proveriti da je Dan 3 commit-ovan i poslat (`git status`, `git log`).
-3. Proveriti slobodan prostor na C: pre restore-a ili instalacija. Za build se može postaviti `$env:TEMP='D:\dsa-temp'; $env:TMP='D:\dsa-temp'`.
-4. Pokrenuti `dotnet build DependencySecurityAnalyzer.sln` i `dotnet test DependencySecurityAnalyzer.sln` (očekivano 168/168, net8.0).
-5. Sačekati odobrenje za **Dan 4** (OSV.dev). Za upit koristiti `Component.Ecosystem`, `Name` i `Version`. Komponente bez ekosistema ili verzije ne mogu se pouzdano proveriti, pa to treba jasno prikazati, a ne izmišljati.
+2. Proveriti da je lokalizacija commit-ovana (`git status`, `git log`).
+3. Proveriti slobodan prostor na C: pre restore-a ili instalacija. Za build postaviti `$env:TEMP='D:\dsa-temp'; $env:TMP='D:\dsa-temp'`.
+4. Pokrenuti `dotnet test DependencySecurityAnalyzer.sln` (očekivano 168/168, net8.0).
+5. Sačekati odobrenje za **Dan 4** (OSV.dev). Za upit koristiti `Component.Ecosystem`, `Name` i `Version`. Komponente bez ekosistema ili verzije ne mogu se pouzdano proveriti, pa to treba jasno prikazati, a ne izmišljati. Poruke za korisnika pisati na srpskom.

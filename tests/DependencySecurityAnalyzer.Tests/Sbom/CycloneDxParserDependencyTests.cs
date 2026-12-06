@@ -65,7 +65,7 @@ public class CycloneDxParserDependencyTests
         Assert.True(result.Success);
         Assert.False(result.Sbom!.HasDependencySection);
         Assert.Empty(result.Sbom.Dependencies);
-        Assert.Contains(result.Warnings, w => w.Contains("no \"dependencies\" section"));
+        Assert.Contains(result.Warnings, w => w.Contains("nema sekciju \"dependencies\""));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class CycloneDxParserDependencyTests
         Assert.True(result.Success);
         Assert.True(result.Sbom!.HasDependencySection);
         Assert.Empty(result.Sbom.Dependencies);
-        Assert.DoesNotContain(result.Warnings, w => w.Contains("\"dependencies\" section"));
+        Assert.DoesNotContain(result.Warnings, w => w.Contains("sekciju \"dependencies\""));
     }
 
     [Fact]
@@ -127,16 +127,16 @@ public class CycloneDxParserDependencyTests
     // ----- Invalid structure: the whole SBOM is rejected (same rule as Day 2) -----
 
     [Theory]
-    [InlineData("{}", "\"dependencies\" must be an array")]
-    [InlineData("\"app\"", "\"dependencies\" must be an array")]
-    [InlineData("[ \"app\" ]", "each entry must be a JSON object")]
-    [InlineData("[ { \"dependsOn\": [\"a\"] } ]", "\"ref\" is required")]
-    [InlineData("[ { \"ref\": \"\" } ]", "\"ref\" is required")]
-    [InlineData("[ { \"ref\": 5 } ]", "\"ref\" must be a string")]
-    [InlineData("[ { \"ref\": \"app\", \"dependsOn\": \"a\" } ]", "\"dependsOn\" must be an array")]
-    [InlineData("[ { \"ref\": \"app\", \"dependsOn\": [1] } ]", "only non-empty strings")]
-    [InlineData("[ { \"ref\": \"app\", \"dependsOn\": [\"\"] } ]", "only non-empty strings")]
-    [InlineData("[ { \"ref\": \"app\", \"dependsOn\": [null] } ]", "only non-empty strings")]
+    [InlineData("{}", "\"dependencies\" mora biti niz")]
+    [InlineData("\"app\"", "\"dependencies\" mora biti niz")]
+    [InlineData("[ \"app\" ]", "svaka stavka mora biti JSON objekat")]
+    [InlineData("[ { \"dependsOn\": [\"a\"] } ]", "\"ref\" je obavezan")]
+    [InlineData("[ { \"ref\": \"\" } ]", "\"ref\" je obavezan")]
+    [InlineData("[ { \"ref\": 5 } ]", "\"ref\" mora biti string")]
+    [InlineData("[ { \"ref\": \"app\", \"dependsOn\": \"a\" } ]", "\"dependsOn\" mora biti niz")]
+    [InlineData("[ { \"ref\": \"app\", \"dependsOn\": [1] } ]", "samo neprazne stringove")]
+    [InlineData("[ { \"ref\": \"app\", \"dependsOn\": [\"\"] } ]", "samo neprazne stringove")]
+    [InlineData("[ { \"ref\": \"app\", \"dependsOn\": [null] } ]", "samo neprazne stringove")]
     public void InvalidDependencyStructure_IsRejected(string dependenciesJson, string expectedMessage)
     {
         var result = ParseJson(Sbom(dependenciesJson));
@@ -160,7 +160,7 @@ public class CycloneDxParserDependencyTests
         var result = ParseJson(Sbom($$"""[ { "ref": "app", "dependsOn": ["{{longRef}}"] } ]"""));
 
         Assert.False(result.Success);
-        Assert.Contains("longer than 1000", result.Errors.Single());
+        Assert.Contains("duže od 1000", result.Errors.Single());
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public class CycloneDxParserDependencyTests
         var result = ParseJson(Sbom("""[ { "ref": "app", "dependsOn": ["a", "a", "a"] } ]"""), maxDependencies: 2);
 
         Assert.False(result.Success);
-        Assert.Contains("more than 2 dependency references", result.Errors.Single());
+        Assert.Contains("više od 2 referenci zavisnosti", result.Errors.Single());
     }
 
     [Fact]
@@ -192,6 +192,6 @@ public class CycloneDxParserDependencyTests
         var result = ParseJson(json);
 
         Assert.False(result.Success);
-        Assert.Contains("used by different components", result.Errors.Single());
+        Assert.Contains("koriste različite komponente", result.Errors.Single());
     }
 }

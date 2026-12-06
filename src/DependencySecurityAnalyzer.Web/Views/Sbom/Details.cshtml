@@ -1,6 +1,6 @@
 @model AnalysisRun
 @{
-    ViewData["Title"] = "Import Details";
+    ViewData["Title"] = "Detalji uvoza";
     // Warnings are stored with the import, so they stay visible after the first page view.
     var warnings = Model.ImportWarnings;
     var message = TempData["ImportMessage"] as string;
@@ -16,7 +16,7 @@
 @if (warnings.Count > 0)
 {
     <div class="alert alert-warning" role="status">
-        <strong>Import warnings</strong>
+        <strong>Upozorenja pri uvozu</strong>
         <ul class="mb-0 mt-1">
             @foreach (var warning in warnings)
             {
@@ -29,38 +29,38 @@
 <div class="row g-3 mb-3">
     <div class="col-md-6">
         <div class="panel h-100">
-            <h2 class="h6 mb-3">Import</h2>
+            <h2 class="h6 mb-3">Uvoz</h2>
             <dl class="row mb-0 small">
-                <dt class="col-5">Project</dt>
+                <dt class="col-5">Projekat</dt>
                 <dd class="col-7">@Model.Project?.Name</dd>
-                <dt class="col-5">SBOM file</dt>
+                <dt class="col-5">SBOM fajl</dt>
                 <dd class="col-7 text-break">@(Model.SbomFileName ?? "—")</dd>
-                <dt class="col-5">CycloneDX version</dt>
+                <dt class="col-5">CycloneDX verzija</dt>
                 <dd class="col-7">@(Model.SbomSpecVersion ?? "—")</dd>
                 <dt class="col-5">Status</dt>
-                <dd class="col-7">@Model.Status</dd>
-                <dt class="col-5">Imported (UTC)</dt>
+                <dd class="col-7">@DisplayText.For(Model.Status)</dd>
+                <dt class="col-5">Uvezeno (UTC)</dt>
                 <dd class="col-7">@Model.StartedAt.ToString("yyyy-MM-dd HH:mm")</dd>
-                <dt class="col-5">Dependency data</dt>
-                <dd class="col-7">@(Model.HasDependencyData ? "Yes" : "No (depth unknown)")</dd>
+                <dt class="col-5">Podaci o zavisnostima</dt>
+                <dd class="col-7">@(Model.HasDependencyData ? "Da" : "Ne (dubina je nepoznata)")</dd>
             </dl>
         </div>
     </div>
     <div class="col-md-6">
         <div class="panel h-100">
-            <h2 class="h6 mb-3">Application (root component)</h2>
+            <h2 class="h6 mb-3">Aplikacija (korenska komponenta)</h2>
             @if (root is null)
             {
-                <p class="text-muted small mb-0">The SBOM does not describe the application itself (no metadata.component).</p>
+                <p class="text-muted small mb-0">SBOM ne opisuje samu aplikaciju (nema <code>metadata.component</code>).</p>
             }
             else
             {
                 <dl class="row mb-0 small">
-                    <dt class="col-5">Name</dt>
+                    <dt class="col-5">Naziv</dt>
                     <dd class="col-7 text-break">@root.Name</dd>
-                    <dt class="col-5">Version</dt>
+                    <dt class="col-5">Verzija</dt>
                     <dd class="col-7">@(root.Version ?? "—")</dd>
-                    <dt class="col-5">Type</dt>
+                    <dt class="col-5">Tip</dt>
                     <dd class="col-7">@(root.Type ?? "—")</dd>
                 </dl>
             }
@@ -69,11 +69,11 @@
 </div>
 
 <div class="panel">
-    <h2 class="h6 mb-3">Components (@dependencies.Count)</h2>
+    <h2 class="h6 mb-3">Komponente (@dependencies.Count)</h2>
 
     @if (dependencies.Count == 0)
     {
-        <p class="text-muted text-center py-3 mb-0">This SBOM contains no components.</p>
+        <p class="text-muted text-center py-3 mb-0">Ovaj SBOM ne sadrži komponente.</p>
     }
     else
     {
@@ -81,11 +81,11 @@
             <table class="table table-sm align-middle mb-0">
                 <thead>
                     <tr>
-                        <th>Name</th>
-                        <th>Version</th>
-                        <th>Type</th>
-                        <th>Ecosystem</th>
-                        <th class="text-end" title="Shortest declared distance from the root">Depth</th>
+                        <th>Naziv</th>
+                        <th>Verzija</th>
+                        <th>Tip</th>
+                        <th>Ekosistem</th>
+                        <th class="text-end" title="Najkraća deklarisana udaljenost od korenske komponente">Dubina</th>
                         <th>PURL</th>
                     </tr>
                 </thead>
@@ -99,7 +99,7 @@
                             <td>
                                 @if (component.Ecosystem is null)
                                 {
-                                    <span class="text-muted">Unknown</span>
+                                    <span class="text-muted">Nepoznat</span>
                                 }
                                 else
                                 {
@@ -117,7 +117,7 @@
 </div>
 
 <div class="mt-3">
-    <a class="btn btn-primary btn-sm" asp-controller="Components" asp-action="Index" asp-route-runId="@Model.Id">View dependency graph</a>
-    <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Upload">Upload another SBOM</a>
-    <a class="btn btn-outline-secondary btn-sm" asp-controller="Projects" asp-action="Index">All projects</a>
+    <a class="btn btn-primary btn-sm" asp-controller="Components" asp-action="Index" asp-route-runId="@Model.Id">Prikaži graf zavisnosti</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi drugi SBOM</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="Projects" asp-action="Index">Svi projekti</a>
 </div>

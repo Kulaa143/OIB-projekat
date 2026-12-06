@@ -1,7 +1,7 @@
 # STANJE PROJEKTA — Dependency Security Analyzer
 
 **Rok za predaju:** 14. decembar 2026.
-**Poslednje ažuriranje:** 6. decembar 2026. (lokalizacija interfejsa i dokumentacije na srpski)
+**Poslednje ažuriranje:** 6. decembar 2026. (sređivanje okruženja pre Dana 4: NuGet keš na D:, popravka `dotnet-ef`)
 
 ## Završeni dani
 
@@ -9,7 +9,7 @@
 - [x] **Dan 2 (2026-12-05):** otpremanje i parsiranje CycloneDX JSON SBOM-a (commit `44e6ebb`, na GitHub-u)
 - [x] **Migracija na .NET 8 LTS (2026-12-05):** projekat premešten na `D:\DependencySecurityAnalyzer`, klasični `.sln`, .NET 10 → .NET 8 (commit-ovi `78ad41d` i `72542de`, na GitHub-u)
 - [x] **Dan 3 (2026-12-06):** graf zavisnosti, stranica Komponente (commit `2d25d9b`, na GitHub-u)
-- [x] **Lokalizacija (2026-12-06):** korisnički interfejs i dokumentacija prevedeni na srpski (latinica). Build, 168 testova i provera u browseru su izvršeni. **Nije commit-ovano**; čeka se odobrenje.
+- [x] **Lokalizacija (2026-12-06):** korisnički interfejs i dokumentacija prevedeni na srpski (latinica). Build, 168 testova i provera u browseru su izvršeni. Lokalni commit `4e6933f`, **još nije push-ovan**.
 
 ## Završene funkcionalnosti
 
@@ -66,9 +66,12 @@
 ## Trenutno stanje aplikacije
 
 - **Okruženje:** lokacija `D:\DependencySecurityAnalyzer`; cilj **.NET 8 (`net8.0`)**, SDK 8.0.202, runtime 8.0.3.
-- **Build (2026-12-06, posle lokalizacije):** `dotnet test DependencySecurityAnalyzer.sln` (uključuje build) bez grešaka.
-- **Testovi (2026-12-06, posle lokalizacije):** **168/168 prošlo**.
-- **Migracije:** `InitialCreate`, `AddComponentType`, `AddDependencyGraphInfo`. Lokalizacija ne menja bazu.
+- **Disk:** na C: je oko **22 GB** slobodno (2026-12-06), posle premeštanja ličnih fakultetskih materijala na D: i uklanjanja starog NuGet keša.
+- **NuGet keš je na D:** korisničke promenljive okruženja `NUGET_PACKAGES = D:\DevCache\nuget\packages` i `NUGET_HTTP_CACHE_PATH = D:\DevCache\nuget\http-cache`. Projekat se ne menja; `project.assets.json` koristi samo `D:\DevCache\nuget\packages`. Visual Studio, VS Code i terminali pokrenuti pre ove izmene moraju se ponovo pokrenuti da bi videli nove promenljive.
+- **Lokalni alat `dotnet-ef` 8.0.34** (manifest `dotnet-tools.json` u korenu projekta) radi iz keša na D:. Posle premeštanja keša, .NET keš za pronalaženje alata (`C:\Users\W10\.dotnet\toolResolverCache\1\dotnet-ef`) pokazivao je na obrisani folder na C:, pa je preimenovan u `dotnet-ef.bak`; `dotnet tool restore` je napravio novi, ispravan zapis.
+- **Build (2026-12-06, posle sređivanja okruženja):** `dotnet build DependencySecurityAnalyzer.sln` daje 0 upozorenja i 0 grešaka, sa podrazumevanim `TEMP` na C: (preusmeravanje na `D:\dsa-temp` više nije potrebno).
+- **Testovi (2026-12-06, posle sređivanja okruženja):** **168/168 prošlo**.
+- **Migracije:** `InitialCreate`, `AddComponentType`, `AddDependencyGraphInfo`. `dotnet ef migrations has-pending-model-changes` kaže da nema razlika.
 - **Ručna browser provera lokalizacije (2026-12-06):** Kontrolna tabla, Projekti, Otpremanje SBOM-a, Detalji uvoza, Komponente (graf, panel detalja, filteri, tabela), poruka o uspehu, serverske greške (neispravan JSON, ne-CycloneDX, neispravan `dependsOn`), JS greške (pogrešna ekstenzija, fajl > 5 MB), 404 stranica, mobilni prikaz (375 px, bez horizontalnog skrolovanja, meni „Meni“), prikaz slova čćšžđ ČĆŠŽĐ.
 - **Test podaci u lokalnoj bazi:** projekti „Demo Shop“, „Graph Demo“, „XSS Test“ (uvozi #1–#5) i dva uvoza iz provere lokalizacije (#6 i #7). Uvoz #6 ima pokvaren naziv projekta („Lokalizacija cc��d“), jer je curl u Windows komandnoj liniji poslao naziv u pogrešnom kodiranju; uvoz #7, poslat kao UTF-8, prikazuje „Lokalizacija čćšžđ ČĆŠŽĐ“ ispravno. Svi su uzorci, a ne lažna statistika; brišu se brisanjem fajla `src/DependencySecurityAnalyzer.Web/dependency-analyzer.db`.
 
@@ -90,8 +93,7 @@
 - Podržan je samo CycloneDX **JSON** 1.4–1.6 (ne XML, ne SPDX).
 - Ime projekta se poredi tačno (osetljivo na velika i mala slova).
 - Nema brisanja projekata iz interfejsa.
-- **Disk C: je kritično pun** (oko **40 MB** slobodno 2026-12-06). `%TEMP%` sadrži oko 470 MB ostataka Visual Studio-a i VS Code-a. Nisu obrisani bez odobrenja. Privremeni fajlovi build-a se preusmeravaju na `D:\dsa-temp`.
-- Instalirani .NET 8 je stariji (SDK 8.0.202, runtime 8.0.3) i nema najnovije bezbednosne zakrpe; treba ga ažurirati kada bude prostora na C:.
+- Instalirani .NET 8 je stariji (SDK 8.0.202, runtime 8.0.3) i nema najnovije bezbednosne zakrpe. Na C: sada ima dovoljno prostora za ažuriranje, ali ono nije urađeno; čeka posebnu odluku.
 
 ## Plan po danima
 
@@ -111,14 +113,13 @@
 
 ## Preostali zadaci
 
-- Commit lokalizacije (čeka odobrenje).
+- Push commit-a lokalizacije `4e6933f` (čeka odobrenje).
 - Sve stavke za Dan 4–10 iz tabele iznad. **Sav novi tekst u interfejsu pisati na srpskom (latinica).**
-- Osloboditi prostor na disku C: (čeka odobrenje).
 
 ## Uputstvo za sledeću sesiju
 
 1. Pročitati `CLAUDE.md` i ovaj fajl.
-2. Proveriti da je lokalizacija commit-ovana (`git status`, `git log`).
-3. Proveriti slobodan prostor na C: pre restore-a ili instalacija. Za build postaviti `$env:TEMP='D:\dsa-temp'; $env:TMP='D:\dsa-temp'`.
-4. Pokrenuti `dotnet test DependencySecurityAnalyzer.sln` (očekivano 168/168, net8.0).
+2. Proveriti Git stanje (`git status`, `git log`); commit `4e6933f` čeka push.
+3. Pokrenuti `dotnet tool restore` i `dotnet ef --version` (očekivano 8.0.34).
+4. Pokrenuti `dotnet build` i `dotnet test DependencySecurityAnalyzer.sln` (očekivano 0 upozorenja i 168/168, net8.0).
 5. Sačekati odobrenje za **Dan 4** (OSV.dev). Za upit koristiti `Component.Ecosystem`, `Name` i `Version`. Komponente bez ekosistema ili verzije ne mogu se pouzdano proveriti, pa to treba jasno prikazati, a ne izmišljati. Poruke za korisnika pisati na srpskom.

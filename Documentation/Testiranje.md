@@ -87,6 +87,72 @@ Testovi koriste fajlove iz foldera `Samples/`. Test projekat ih kopira pored tes
 - Fajl od 12 MB → web server prekida konekciju (vidi ograničenja u `PROJECT_STATUS.md`); ništa sačuvano.
 - `/Sbom/Details/999` → stranica „Error 404“.
 
+## Testovi za graf zavisnosti (Dan 3)
+
+Ukupno **75 novih testova**. Svih 93 postojećih testova je zadržano. Jedna postojeća provera je promenjena, jer je Dan 3 namerno promenio ponašanje:
+
+> `SbomImportServiceTests.ValidSbom_SavesProjectRunAndComponents` je na Danu 2 proveravao `Assert.Null(lodash.Depth)` uz komentar „graph analysis is not part of the import“. Od Dana 3 import računa dubinu, a primer deklariše `demo-shop-api → lodash`, pa je očekivano `Assert.Equal(1, lodash.Depth)`. Ovo nije prilagođavanje testa da bi kod prošao, već je **zahtev Dana 3** (čuvanje izračunate dubine). Promena je obeležena komentarom u testu. Pomoćna metoda `CreateService` dobila je novi parametar konstruktora (`DependencyGraphAnalyzer`); očekivani rezultati ostalih testova nisu menjani.
+
+### `Graph/DependencyGraphAnalyzerTests.cs` (38 testova, bez baze)
+
+| Zahtev | Testovi |
+|---|---|
+| Jednostavan graf | `SimpleGraph_DirectDependenciesHaveDepthOne` |
+| Više nivoa | `MultipleLevels_DepthGrowsAndDeeperComponentsAreTransitive` |
+| Više roditelja | `ComponentWithMultipleParents_IsStoredOnceWithAllEdges` |
+| Više putanja (najkraća dubina) | `MultiplePathsOfDifferentLength_DepthIsTheShortest` (duža putanja je navedena **prva**), `DirectAndTransitiveAtTheSameTime_IsDirect` |
+| Najkraća putanja | `ShortestPath_StartsAtRootAndEndsAtComponent`, `ShortestPath_ForUnreachableComponent_IsEmpty` |
+| Koren bez zavisnosti / bez korena | `RootWithoutDependencies_AllOtherComponentsAreIsolated`, `OnlyRoot_NoComponents_Works`, `NoRoot_NoDepthIsCalculated_ConnectedComponentsAreUnreachable`, `RootKeyNotAmongComponents_IsTreatedAsMissingRoot`, `EmptyInput_GivesEmptyResult` |
+| Izolovane i nedostupne (odvojeno) | `IsolatedComponent_HasNoEdgesAtAll`, `UnreachableComponents_HaveEdgesButNoPathFromRoot`, `ComponentThatDependsOnReachableOne_ButIsNotReachableItself_IsUnreachable` |
+| Ciklusi | `SimpleCycle_IsDetected_AndDoesNotLoopForever`, `LongerCycle_RepresentativeCycleListsAllMembers`, `CycleThroughRoot_IsDetected_RootKeepsDepthZero`, `TwoSeparateCycles_AreBothCounted`, `CycleNotReachableFromRoot_IsStillDetected`, `DiamondWithoutCycle_IsNotReportedAsCycle`, `ManyCycles_TotalIsExact_ButRepresentativeCyclesAreCapped` |
+| Self-reference | `SelfReference_IsIgnoredAndReported_NotCountedAsCycle`, `RootSelfReference_IsIgnored` |
+| Nedostajuće reference | `MissingDependsOnTarget_EdgeIsSkipped_ComponentIsNotInvented`, `MissingRef_EntryIsSkipped_IncludingItsDependsOn`, `MissingRefAndMissingDependsOn_AreCountedSeparately`, `SameMissingTargetDeclaredTwice_IsReportedOnce`, `ReferencesAreCaseSensitive_LikeCycloneDxBomRefs` |
+| Duplirane veze | `DuplicateEdgeInSameEntry_IsStoredOnce`, `TwoEntriesForSameRef_AreMerged` |
+| Ostalo | `LeafWithEmptyDependsOn_IsValid`, `Edges_KeepDeclarationOrder` |
+| Performanse / robusnost | `VeryLongChain_DoesNotOverflowTheStack` (lanac od 50.000 + ciklus), `LargeGraph_IsAnalyzedQuickly` (10.000 komponenti, oko 50.000 grana, < 5 s) |
+| Upozorenja | `DescribeIssues_ReportsEachCategorySeparately`, `DescribeIssues_WithoutConnectivity_DoesNotReportIsolated`, `DescribeIssues_ShortensLongValues_AndLimitsExamples` |
+
+### `Sbom/CycloneDxParserDependencyTests.cs` (23 testa)
+
+| Zahtev | Testovi |
+|---|---|
+| Čitanje sekcije | `ValidSample_DependenciesAreRead`, `ComplexSample_IsAccepted_AndKeepsEntriesAsDeclared`, `EntryWithoutDependsOn_IsALeaf`, `ReferencesAreNotTrimmed`, `OtherProperties_LikeProvides_AreIgnored` |
+| Sekcija ne postoji / prazna | `MissingDependenciesSection_IsAcceptedWithWarning`, `NullDependencies_IsTreatedAsMissing`, `EmptyDependenciesArray_IsAPresentButEmptySection` |
+| Nepostojeće reference nisu greška parsera | `UnknownReferences_AreNotAParserError` |
+| Neispravna struktura → odbijanje | `InvalidDependencyStructure_IsRejected` (10 slučajeva: nije niz, stavka nije objekat, nema `ref`, prazan `ref`, `ref` nije string, `dependsOn` nije niz, broj, prazan string, `null`), `InvalidDependenciesSample_IsRejected`, `TooLongReference_IsRejected`, `TooManyDependencyReferences_AreRejected` |
+| Pravilo iz Dana 2 | `Day2Rule_ConflictingBomRefs_StillRejectsTheSbom` |
+
+### `Graph/DependencyGraphPersistenceTests.cs` (14 testova, pravi SQLite u memoriji)
+
+| Test | Šta proverava |
+|---|---|
+| `ComplexSample_SavesValidEdgesDepthsAndCounts` | `graph-complex.json`: 11 grana, sve dubine, `null` za nepovezane, brojači nedostajućih/self/duplikata, **nema izmišljenih komponenti** |
+| `ImportWarnings_AreStoredWithTheRun` | upozorenja se trajno čuvaju |
+| `SbomWithoutDependencies_SavesNoEdges_AndAllDepthsUnknown` | SBOM bez `dependencies` |
+| `InvalidDependencies_SaveNothing` | neispravna sekcija → ništa u bazi |
+| `FailureWhileSavingEdges_RollsBackComponentsAndRun` | **transakcija:** test SQLite okidač ruši upis grana, pa ne ostaje ni projekat, ni import, ni komponente |
+| `TwoImportsOfSameProject_HaveSeparateComponentsAndEdges` | nijedna grana ne povezuje komponente različitih importa |
+| `SameSbomImportedTwice_EachRunHasItsOwnCopyOfTheGraph` | isti fajl dva puta → dva nezavisna grafa |
+| `ReloadedGraph_HasCorrectStatistics` | statistika posle učitavanja iz baze |
+| `ReloadedDepths_MatchDepthsStoredAtImport` | ponovo izračunate dubine = sačuvane dubine |
+| `ReloadedGraph_NodeDetailsArePrepared` | kategorije, broj roditelja/dece, najkraća putanja, ciklične grane |
+| `OldRunWithoutDependencyData_IsShownAsUnknown` | import napravljen pre Dana 3 |
+| `UnknownRun_ReturnsNull`, `RunList_IsNewestFirst` | nepostojeći import, redosled liste |
+| `InlineSbom_SelfReferenceAndCycleOnly_IsImportedNotRejected` | ciklus i self-reference ne odbijaju SBOM |
+
+### Ručna provera u browseru (Dan 3, 2026-12-06)
+- Migracija `AddDependencyGraphInfo` je automatski primenjena na postojeću lokalnu bazu pri startu; stari importi su sačuvani.
+- Upload `graph-complex.json` → statistika: Components 11, Direct 3, Transitive 4, Unreachable 2, Isolated 2, Cycles 1, Missing refs 1, Missing dependsOn 1. To se tačno poklapa sa tabelom u `Samples/README.md`.
+- Graf: hijerarhija po dubini, ciklus `debug ↔ ms` crven i isprekidan; klik na čvor prikazuje detalje i najkraću putanju i ističe susede; točkić miša zumira.
+- Filteri (Transitive isključen, ekosistem PyPI, maksimalna dubina 1, Reset) menjaju graf i tabelu.
+- Upload `invalid-dependencies.json` → HTTP 400, poruka „"dependsOn" must be an array“, ništa sačuvano.
+- Stari import (pre Dana 3) → poruka „No dependency information“, sve komponente izolovane, nema izmišljenih veza.
+- *Import Details* prikazuje sačuvana upozorenja, kolonu Depth i dugme „View dependency graph“ (`/Components?runId=3`).
+- XSS: SBOM sa imenom `<img src=x onerror=alert(1)>` i referencom `<svg onload=alert(2)>` → sve prikazano kao tekst, 0 ubačenih HTML elemenata.
+- `/Components?runId=999` i `/Components/GraphData?runId=999` → 404.
+- Mobilni prikaz (375 px): bez horizontalnog skrolovanja, graf visine 420 px.
+- Konzola browsera: bez grešaka i upozorenja (osim namernih 404 iz prethodne tačke).
+
 ## Rezultati
 
 | Datum | Komanda | Rezultat |
@@ -94,3 +160,4 @@ Testovi koriste fajlove iz foldera `Samples/`. Test projekat ih kopira pored tes
 | 2026-12-04 | `dotnet test` | **12 prošlo, 0 palo, 0 preskočeno** |
 | 2026-12-05 | `dotnet test` | **93 prošlo, 0 palo, 0 preskočeno** (Dan 1: 12, Dan 2: 81) |
 | 2026-12-05 | `dotnet test DependencySecurityAnalyzer.sln` posle migracije na .NET 8 | **93 prošlo, 0 palo, 0 preskočeno** (net8.0) |
+| 2026-12-06 | `dotnet test DependencySecurityAnalyzer.sln` posle clean + restore + build (Dan 3) | **168 prošlo, 0 palo, 0 preskočeno** (Dan 1: 12, Dan 2: 81, Dan 3: 75) |

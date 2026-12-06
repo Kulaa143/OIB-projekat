@@ -32,4 +32,30 @@ public class AnalysisRun
     public string? ErrorMessage { get; set; }
 
     public List<Component> Components { get; set; } = new();
+
+    // ----- Dependency graph information saved at import time (Day 3) -----
+
+    /// <summary>
+    /// True when the SBOM contained a "dependencies" section. False means relationships are unknown
+    /// (also true for runs imported before Day 3), so depth and exposure must be treated as Unknown.
+    /// </summary>
+    public bool HasDependencyData { get; set; }
+
+    /// <summary>Dependency entries whose "ref" matched no component (the entry was ignored).</summary>
+    public int MissingRefCount { get; set; }
+
+    /// <summary>"dependsOn" values that matched no component (the relationship was ignored).</summary>
+    public int MissingDependsOnCount { get; set; }
+
+    /// <summary>Components that declared a dependency on themselves (ignored).</summary>
+    public int SelfReferenceCount { get; set; }
+
+    /// <summary>Repeated relationships that were removed.</summary>
+    public int DuplicateDependencyCount { get; set; }
+
+    /// <summary>
+    /// Import warnings (parser + graph analysis), so they are not lost after the first page view.
+    /// Messages are short and contain only shortened identifiers from the SBOM. Stored as JSON.
+    /// </summary>
+    public List<string> ImportWarnings { get; set; } = new();
 }

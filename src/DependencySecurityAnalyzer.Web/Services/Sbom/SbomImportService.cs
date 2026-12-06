@@ -1,33 +1,42 @@
 using DependencySecurityAnalyzer.Web.Data;
 using DependencySecurityAnalyzer.Web.Models;
+using DependencySecurityAnalyzer.Web.Models.Graph;
 using DependencySecurityAnalyzer.Web.Models.Sbom;
+using DependencySecurityAnalyzer.Web.Services.Graph;
 using Microsoft.EntityFrameworkCore;
 
 namespace DependencySecurityAnalyzer.Web.Services.Sbom;
 
 /// <summary>
-/// Coordinates the import. It does not parse JSON itself; it calls:
-///   ISbomFileValidator -> ICycloneDxParser -> AppDbContext.
-/// Nothing is written to the database unless every step succeeds.
+/// Coordinates the import. It does not parse JSON or analyze the graph itself; it calls:
+///   ISbomFileValidator -> ICycloneDxParser -> IDependencyGraphAnalyzer -> AppDbContext.
+/// Components, dependency edges, depths and warnings are saved in ONE SaveChanges call, which is
+/// one database transaction: nothing (not even part of the graph) is saved unless every step succeeds.
 /// </summary>
 public class SbomImportService : ISbomImportService
 {
     public const int MaxProjectNameLength = 200;
 
+    /// <summary>Upper limit for stored warnings (they are aggregated, so normally there are only a few).</summary>
+    public const int MaxStoredWarnings = 50;
+
     private readonly AppDbContext _db;
     private readonly ISbomFileValidator _fileValidator;
     private readonly ICycloneDxParser _parser;
+    private readonly IDependencyGraphAnalyzer _graphAnalyzer;
     private readonly ILogger<SbomImportService> _logger;
 
     public SbomImportService(
         AppDbContext db,
         ISbomFileValidator fileValidator,
         ICycloneDxParser parser,
+        IDependencyGraphAnalyzer graphAnalyzer,
         ILogger<SbomImportService> logger)
     {
         _db = db;
         _fileValidator = fileValidator;
         _parser = parser;
+        _graphAnalyzer = graphAnalyzer;
         _logger = logger;
     }
 
@@ -70,7 +79,19 @@ public class SbomImportService : ISbomImportService
 
         var sbom = parseResult.Sbom!;
 
-        // ----- 3. Save: project (existing or new) + analysis run + components -----
+        // ----- 3. Dependency graph (in memory, before anything is saved) -----
+        var graph = _graphAnalyzer.Analyze(new DependencyGraphInput
+        {
+            RootKey = sbom.RootComponent?.Key,
+            ComponentKeys = AllComponents(sbom).Select(c => c.Key).ToList(),
+            Declarations = sbom.Dependencies
+        });
+
+        var warnings = parseResult.Warnings
+            .Concat(_graphAnalyzer.DescribeIssues(graph, includeConnectivity: sbom.HasDependencySection))
+            .ToList();
+
+        // ----- 4. Save: project (existing or new) + analysis run + components + edges -----
         var project = await _db.Projects.FirstOrDefaultAsync(p => p.Name == projectName, cancellationToken)
                       ?? new Project { Name = projectName! };
 
@@ -82,17 +103,28 @@ public class SbomImportService : ISbomImportService
             SbomSpecVersion = sbom.SpecVersion,
             Status = AnalysisStatus.Imported,
             StartedAt = now,
-            CompletedAt = now
+            CompletedAt = now,
+            HasDependencyData = sbom.HasDependencySection,
+            MissingRefCount = graph.MissingRefs.Count,
+            MissingDependsOnCount = graph.MissingDependsOnTargets.Count,
+            SelfReferenceCount = graph.SelfReferences.Count,
+            DuplicateDependencyCount = graph.DuplicateEdgeCount,
+            ImportWarnings = warnings.Take(MaxStoredWarnings).ToList()
         };
 
-        if (sbom.RootComponent is not null)
+        // Key -> entity, so edges can be connected by key. EF Core fills in the database IDs when saving.
+        var entities = new Dictionary<string, Component>(StringComparer.Ordinal);
+        foreach (var parsed in AllComponents(sbom))
         {
-            run.Components.Add(ToEntity(sbom.RootComponent, isRoot: true));
+            var entity = ToEntity(parsed, isRoot: ReferenceEquals(parsed, sbom.RootComponent), graph);
+            entities.Add(parsed.Key, entity);
+            run.Components.Add(entity);
         }
 
-        foreach (var component in sbom.Components)
+        // Only edges that the analyzer accepted (both ends exist, no self-reference, no duplicate).
+        foreach (var edge in graph.Edges)
         {
-            run.Components.Add(ToEntity(component, isRoot: false));
+            entities[edge.Parent].DependsOn.Add(new Dependency { ChildComponent = entities[edge.Child] });
         }
 
         _db.AnalysisRuns.Add(run);
@@ -108,17 +140,22 @@ public class SbomImportService : ISbomImportService
             return SbomImportResult.Fail("The SBOM could not be saved. Please try again.");
         }
 
-        _logger.LogInformation("SBOM imported as analysis run {RunId} with {Count} components.", run.Id, sbom.Components.Count);
+        _logger.LogInformation("SBOM imported as analysis run {RunId} with {Count} components and {EdgeCount} dependency edges.",
+            run.Id, sbom.Components.Count, graph.Edges.Count);
 
         return new SbomImportResult
         {
             AnalysisRunId = run.Id,
             ComponentCount = sbom.Components.Count,
-            Warnings = parseResult.Warnings
+            Warnings = warnings
         };
     }
 
-    private static Component ToEntity(ParsedComponent parsed, bool isRoot) => new()
+    /// <summary>The root first (when present), then all other components.</summary>
+    private static IEnumerable<ParsedComponent> AllComponents(ParsedSbom sbom) =>
+        sbom.RootComponent is null ? sbom.Components : sbom.Components.Prepend(sbom.RootComponent);
+
+    private static Component ToEntity(ParsedComponent parsed, bool isRoot, DependencyGraphResult graph) => new()
     {
         BomRef = parsed.Key,
         Name = parsed.Name,
@@ -127,6 +164,7 @@ public class SbomImportService : ISbomImportService
         Purl = parsed.Purl,
         Ecosystem = parsed.Ecosystem,
         IsRoot = isRoot,
-        Depth = null // calculated by the dependency graph analysis (Day 3)
+        // Shortest DECLARED distance from the root; null when no declared path exists (exposure Unknown).
+        Depth = graph.Depths.TryGetValue(parsed.Key, out var depth) ? depth : null
     };
 }

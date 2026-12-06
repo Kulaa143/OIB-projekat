@@ -1,0 +1,56 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:7b0c3f5e-3d2a-4c8e-9a51-000000000003",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-06T10:00:00Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "graph-demo-app",
+      "name": "graph-demo-app",
+      "version": "1.0.0"
+    }
+  },
+  "components": [
+    { "type": "library", "bom-ref": "pkg:npm/express@4.17.1", "name": "express", "version": "4.17.1", "purl": "pkg:npm/express@4.17.1" },
+    { "type": "library", "bom-ref": "pkg:npm/lodash@4.17.20", "name": "lodash", "version": "4.17.20", "purl": "pkg:npm/lodash@4.17.20" },
+    { "type": "library", "bom-ref": "pkg:nuget/Newtonsoft.Json@12.0.1", "name": "Newtonsoft.Json", "version": "12.0.1", "purl": "pkg:nuget/Newtonsoft.Json@12.0.1" },
+    { "type": "library", "bom-ref": "pkg:npm/body-parser@1.19.0", "name": "body-parser", "version": "1.19.0", "purl": "pkg:npm/body-parser@1.19.0" },
+    { "type": "library", "bom-ref": "pkg:npm/qs@6.7.0", "name": "qs", "version": "6.7.0", "purl": "pkg:npm/qs@6.7.0" },
+    { "type": "library", "bom-ref": "pkg:npm/debug@2.6.9", "name": "debug", "version": "2.6.9", "purl": "pkg:npm/debug@2.6.9" },
+    { "type": "library", "bom-ref": "pkg:npm/ms@2.0.0", "name": "ms", "version": "2.0.0", "purl": "pkg:npm/ms@2.0.0" },
+    { "type": "library", "bom-ref": "pkg:npm/left-pad@1.3.0", "name": "left-pad", "version": "1.3.0", "purl": "pkg:npm/left-pad@1.3.0" },
+    { "type": "library", "bom-ref": "pkg:pypi/requests@2.25.0", "name": "requests", "version": "2.25.0", "purl": "pkg:pypi/requests@2.25.0" },
+    { "type": "library", "bom-ref": "pkg:npm/orphan-parent@1.0.0", "name": "orphan-parent", "version": "1.0.0", "purl": "pkg:npm/orphan-parent@1.0.0" },
+    { "type": "library", "bom-ref": "pkg:npm/orphan-child@1.0.0", "name": "orphan-child", "version": "1.0.0", "purl": "pkg:npm/orphan-child@1.0.0" }
+  ],
+  "dependencies": [
+    {
+      "ref": "graph-demo-app",
+      "dependsOn": [
+        "pkg:npm/express@4.17.1",
+        "pkg:npm/express@4.17.1",
+        "pkg:npm/lodash@4.17.20",
+        "pkg:nuget/Newtonsoft.Json@12.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:npm/express@4.17.1",
+      "dependsOn": [
+        "pkg:npm/body-parser@1.19.0",
+        "pkg:npm/qs@6.7.0",
+        "pkg:npm/lodash@4.17.20",
+        "pkg:npm/ghost@1.0.0"
+      ]
+    },
+    { "ref": "pkg:npm/express@4.17.1", "dependsOn": ["pkg:npm/body-parser@1.19.0"] },
+    { "ref": "pkg:npm/body-parser@1.19.0", "dependsOn": ["pkg:npm/qs@6.7.0", "pkg:npm/debug@2.6.9"] },
+    { "ref": "pkg:npm/debug@2.6.9", "dependsOn": ["pkg:npm/ms@2.0.0"] },
+    { "ref": "pkg:npm/ms@2.0.0", "dependsOn": ["pkg:npm/debug@2.6.9"] },
+    { "ref": "pkg:npm/lodash@4.17.20", "dependsOn": ["pkg:npm/lodash@4.17.20"] },
+    { "ref": "pkg:npm/qs@6.7.0", "dependsOn": [] },
+    { "ref": "pkg:npm/orphan-parent@1.0.0", "dependsOn": ["pkg:npm/orphan-child@1.0.0"] },
+    { "ref": "pkg:npm/phantom@2.0.0", "dependsOn": ["pkg:npm/lodash@4.17.20"] }
+  ]
+}

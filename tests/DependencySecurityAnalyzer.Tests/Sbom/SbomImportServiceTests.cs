@@ -1,5 +1,6 @@
 using DependencySecurityAnalyzer.Web.Data;
 using DependencySecurityAnalyzer.Web.Models;
+using DependencySecurityAnalyzer.Web.Services.Graph;
 using DependencySecurityAnalyzer.Web.Services.Sbom;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,6 +17,7 @@ public class SbomImportServiceTests
             db,
             new SbomFileValidator(options),
             new CycloneDxParser(options),
+            new DependencyGraphAnalyzer(),
             NullLogger<SbomImportService>.Instance);
     }
 
@@ -57,7 +59,9 @@ public class SbomImportServiceTests
         Assert.Equal("npm", lodash.Ecosystem);
         Assert.Equal("pkg:npm/lodash@4.17.20", lodash.Purl);
         Assert.Equal("pkg:npm/lodash@4.17.20", lodash.BomRef);
-        Assert.Null(lodash.Depth); // graph analysis is not part of the import
+        // Day 2 asserted Depth == null ("graph analysis is not part of the import").
+        // Since Day 3 the import calculates depth: the sample declares demo-shop-api -> lodash.
+        Assert.Equal(1, lodash.Depth);
     }
 
     [Fact]

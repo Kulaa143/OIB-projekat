@@ -64,3 +64,59 @@ Jer analiza (graf, ranjivosti, rizik) još nije urađena. Status `Completed` bi 
 
 **Kako je zaštićen prikaz teksta iz OSV-a?**
 Razor automatski HTML-enkoduje svaki `@izraz`, pa se eventualni `<script>` u opisu prikazuje kao običan tekst (zaštita od XSS-a).
+
+## Graf zavisnosti (Dan 3)
+
+**Šta je direktna, a šta tranzitivna zavisnost?**
+Direktna je paket koji aplikacija sama navodi (koren → paket, dubina 1). Tranzitivna je paket koji je doveo neki drugi paket (dubina 2 ili više). Primer: aplikacija koristi `express` (direktna), a `express` koristi `body-parser` (tranzitivna, dubina 2).
+
+**Kako se računa dubina i zašto baš BFS?**
+BFS obilazi graf sloj po sloj od korena: prvo sve na udaljenosti 1, pa sve na udaljenosti 2... Zato je prvi put kada BFS stigne do komponente uvek najkraćim putem. Ta udaljenost je `Depth`. DFS bi mogao prvo da ode dugim putem i dodeli pogrešnu (veću) dubinu.
+
+**Šta ako do komponente vodi više putanja?**
+Komponenta se čuva jednom, sa svim ulaznim granama (više roditelja), a dubina je najkraća putanja. Primer: `qs` ima putanje dužine 2 i 3, pa je dubina 2. Ako je paket i direktan i tranzitivan (npr. `lodash`), on je direktan.
+
+**Šta je ciklus i šta radite sa njim?**
+Ciklus je putanja koja se vraća u isti paket (`debug → ms → debug`). U stvarnim SBOM-ovima se dešava, pa SBOM **ne odbijamo**. BFS ne ulazi dva puta u isti čvor, pa nema beskonačne petlje. Cikluse prijavljujemo i crtamo crvenom isprekidanom linijom.
+
+**Kako otkrivate cikluse?**
+DFS sa tri boje: bela (neposećena), siva (na trenutnoj putanji), crna (završena). Grana ka sivoj komponenti vraća se u trenutnu putanju, dakle zatvara ciklus. Za svaku takvu granu beležimo jedan reprezentativni ciklus. Ne nabrajamo sve moguće ciklične putanje, jer ih može biti eksponencijalno mnogo.
+
+**Zašto DFS nije rekurzivan?**
+Rekurzija troši call stack za svaki nivo. Lanac od nekoliko desetina hiljada zavisnosti srušio bi proces (`StackOverflowException`, koji se ne može uhvatiti). Zato koristimo eksplicitni stek. Test proverava lanac od 50.000 komponenti.
+
+**Koja je složenost algoritama?**
+O(V + E): svaka komponenta i svaka grana obrađuju se konstantan broj puta. Test sa 10.000 komponenti i 50.000 grana prolazi brzo.
+
+**Koja je razlika između izolovane i nedostupne komponente?**
+- Izolovana nema nijednu granu; verovatno je izostavljena iz `dependencies`.
+- Nedostupna ima grane, ali nijedna putanja ne vodi do nje od korena.
+
+Obe imaju `Depth = null`, pa će izloženost biti *Unknown*. Razdvajamo ih jer znače različit problem u SBOM-u.
+
+**Šta ako `dependsOn` pokazuje na paket kojeg nema u SBOM-u?**
+Tu granu preskačemo, brojimo je kao „missing dependsOn“ i prijavljujemo upozorenje. Paket **ne izmišljamo**: ne znamo mu ni verziju ni PURL, pa bi svaki zapis bio izmišljen. Isto važi za nepostojeći `ref` (cela stavka se preskače i broji se kao „missing ref“). To su dve odvojene kategorije.
+
+**Šta je self-reference?**
+Paket koji zavisi sam od sebe (`A → A`). To nema smisla, pa granu ignorišemo i prijavljujemo. Ne brojimo je kao ciklus.
+
+**Šta sa dupliranim vezama?**
+Ista grana se čuva jednom (skup grana u analizatoru i jedinstveni indeks u bazi). Broj uklonjenih duplikata se čuva i prikazuje.
+
+**Da li dubina dokazuje da se ranjivi kod izvršava?**
+**Ne.** SBOM kaže samo da je paket deklarisan kao zavisnost. Aplikacija možda nikada ne poziva ranjivu funkciju. Zato koristimo naziv *Estimated exposure*, stranica to eksplicitno navodi, a za potvrdu postoji ručna verifikacija (Dan 6).
+
+**Kako ste osigurali da ne ostane pola grafa u bazi?**
+Sve se izračuna u memoriji, pa se komponente, grane i dubine upišu jednim `SaveChanges`, koji je jedna transakcija. Test namerno ruši upis grana (SQLite okidač) i proverava da u bazi nema ni projekta ni komponenti.
+
+**Kako se ne mešaju grafovi dva importa istog projekta?**
+Svaki import pravi sopstvene `Component` redove, a grane povezuju ID-jeve tih redova. Pri učitavanju uzimamo samo grane čiji roditelj pripada traženom importu. Test proverava da nijedna grana ne povezuje komponente dva različita importa.
+
+**Zašto se ciklusi ne čuvaju u bazi, a dubina se čuva?**
+Ciklusi i kategorije se mogu tačno izračunati iz sačuvanih grana za O(V + E), pa ih računamo pri učitavanju; tako nema dva izvora istine. Dubinu čuvamo jer će je koristiti Dan 5 (risk skor). Test proverava da se ponovo izračunata dubina poklapa sa sačuvanom. Brojeve nepostojećih referenci moramo da čuvamo, jer one nisu komponente i ne mogu se kasnije ponovo izračunati.
+
+**Kako je stranica zaštićena od XSS-a kroz ime paketa?**
+Cytoscape crta tekst na canvas-u, a ne kao HTML. Panel detalja i tabela koriste `textContent`, a Razor enkoduje sve ostalo. Provereno je sa imenom `<img src=x onerror=alert(1)>`: prikazuje se kao tekst.
+
+**Odakle je Cytoscape.js i kako znate da nije izmenjen?**
+Preuzet je sa zvaničnog npm registra (verzija 3.35.0, MIT licenca). SHA-512 heš paketa je upoređen sa vrednošću `integrity` iz registra. Služi se lokalno, bez CDN-a, pa aplikacija radi i bez interneta.

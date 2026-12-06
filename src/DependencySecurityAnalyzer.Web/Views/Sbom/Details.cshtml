@@ -1,7 +1,8 @@
 @model AnalysisRun
 @{
     ViewData["Title"] = "Import Details";
-    var warnings = ViewData["Warnings"] as IReadOnlyList<string> ?? Array.Empty<string>();
+    // Warnings are stored with the import, so they stay visible after the first page view.
+    var warnings = Model.ImportWarnings;
     var message = TempData["ImportMessage"] as string;
     var root = Model.Components.FirstOrDefault(c => c.IsRoot);
     var dependencies = Model.Components.Where(c => !c.IsRoot).ToList();
@@ -15,7 +16,7 @@
 @if (warnings.Count > 0)
 {
     <div class="alert alert-warning" role="status">
-        <strong>Warnings</strong>
+        <strong>Import warnings</strong>
         <ul class="mb-0 mt-1">
             @foreach (var warning in warnings)
             {
@@ -40,6 +41,8 @@
                 <dd class="col-7">@Model.Status</dd>
                 <dt class="col-5">Imported (UTC)</dt>
                 <dd class="col-7">@Model.StartedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+                <dt class="col-5">Dependency data</dt>
+                <dd class="col-7">@(Model.HasDependencyData ? "Yes" : "No (depth unknown)")</dd>
             </dl>
         </div>
     </div>
@@ -82,6 +85,7 @@
                         <th>Version</th>
                         <th>Type</th>
                         <th>Ecosystem</th>
+                        <th class="text-end" title="Shortest declared distance from the root">Depth</th>
                         <th>PURL</th>
                     </tr>
                 </thead>
@@ -102,6 +106,7 @@
                                     @component.Ecosystem
                                 }
                             </td>
+                            <td class="text-end">@(component.Depth?.ToString() ?? "—")</td>
                             <td class="small text-break"><code>@(component.Purl ?? "—")</code></td>
                         </tr>
                     }
@@ -112,6 +117,7 @@
 </div>
 
 <div class="mt-3">
+    <a class="btn btn-primary btn-sm" asp-controller="Components" asp-action="Index" asp-route-runId="@Model.Id">View dependency graph</a>
     <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Upload">Upload another SBOM</a>
     <a class="btn btn-outline-secondary btn-sm" asp-controller="Projects" asp-action="Index">All projects</a>
 </div>

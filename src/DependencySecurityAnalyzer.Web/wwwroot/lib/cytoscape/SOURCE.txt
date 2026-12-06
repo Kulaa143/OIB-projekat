@@ -1,0 +1,6 @@
+Cytoscape.js 3.35.0 (MIT license, see LICENSE)
+Source:    https://registry.npmjs.org/cytoscape/-/cytoscape-3.35.0.tgz
+Integrity: sha512-sMvBIXiGMnhkCaWz2R06FwF/27MNlS+Tqvi17foO9UhnUg3XGZccKjxsvEqQFAQYMSSZmN5SxYzUYlQ0DOJJ3g==
+Verified:  2026-12-06 (SHA-512 of the downloaded package matched the npm registry value)
+Files:     package/dist/cytoscape.min.js -> dist/cytoscape.min.js, package/LICENSE -> LICENSE
+Served locally from wwwroot; no CDN is used.

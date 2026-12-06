@@ -126,9 +126,99 @@ public class CycloneDxParser : ICycloneDxParser
             warnings.Add("The SBOM contains no components.");
         }
 
+        // ----- 6. Dependency relationships (structure only; matching is done by DependencyGraphAnalyzer) -----
+        var hasDependencySection = root.TryGetProperty("dependencies", out var dependencies)
+                                   && dependencies.ValueKind != JsonValueKind.Null;
+        var parsedDependencies = hasDependencySection
+            ? ReadDependencies(dependencies)
+            : new List<ParsedDependency>();
+
+        if (!hasDependencySection)
+        {
+            warnings.Add("The SBOM has no \"dependencies\" section. Dependency depth and exposure cannot be determined (Unknown).");
+        }
+
         return SbomParseResult.Ok(
-            new ParsedSbom { SpecVersion = specVersion, RootComponent = rootComponent, Components = unique },
+            new ParsedSbom
+            {
+                SpecVersion = specVersion,
+                RootComponent = rootComponent,
+                Components = unique,
+                HasDependencySection = hasDependencySection,
+                Dependencies = parsedDependencies
+            },
             warnings);
+    }
+
+    /// <summary>
+    /// Reads the CycloneDX "dependencies" array:
+    ///   [ { "ref": "a", "dependsOn": ["b", "c"] }, ... ]
+    /// Only the structure is validated here. Invalid structure rejects the whole SBOM (same rule as for
+    /// components). Unknown references are NOT an error here; they are reported later as warnings.
+    /// Other properties (e.g. "provides" from CycloneDX 1.6) are ignored.
+    /// </summary>
+    private List<ParsedDependency> ReadDependencies(JsonElement dependencies)
+    {
+        if (dependencies.ValueKind != JsonValueKind.Array)
+        {
+            throw new SbomFormatException("Invalid CycloneDX document: \"dependencies\" must be an array.");
+        }
+
+        var result = new List<ParsedDependency>();
+        var totalReferences = 0;
+        var index = 0;
+
+        foreach (var item in dependencies.EnumerateArray())
+        {
+            var path = $"dependencies[{index}]";
+            index++;
+
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                throw new SbomFormatException($"Invalid dependency at {path}: each entry must be a JSON object.");
+            }
+
+            var reference = GetOptionalString(item, "ref", path);
+            if (string.IsNullOrEmpty(reference))
+            {
+                throw new SbomFormatException($"Invalid dependency at {path}: \"ref\" is required.");
+            }
+
+            EnsureMaxLength(reference, MaxKeyLength, "ref", path);
+
+            var dependsOn = new List<string>();
+            if (item.TryGetProperty("dependsOn", out var targets) && targets.ValueKind != JsonValueKind.Null)
+            {
+                if (targets.ValueKind != JsonValueKind.Array)
+                {
+                    throw new SbomFormatException($"Invalid dependency at {path}: \"dependsOn\" must be an array.");
+                }
+
+                foreach (var target in targets.EnumerateArray())
+                {
+                    if (target.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(target.GetString()))
+                    {
+                        throw new SbomFormatException($"Invalid dependency at {path}: \"dependsOn\" must contain only non-empty strings.");
+                    }
+
+                    var value = target.GetString()!;
+                    EnsureMaxLength(value, MaxKeyLength, "dependsOn", path);
+
+                    totalReferences++;
+                    if (totalReferences > _options.MaxDependencies)
+                    {
+                        throw new SbomFormatException(
+                            $"The SBOM contains more than {_options.MaxDependencies} dependency references, which exceeds the supported limit.");
+                    }
+
+                    dependsOn.Add(value);
+                }
+            }
+
+            result.Add(new ParsedDependency { Ref = reference, DependsOn = dependsOn });
+        }
+
+        return result;
     }
 
     private ParsedComponent? ReadRootComponent(JsonElement root, List<string> warnings)

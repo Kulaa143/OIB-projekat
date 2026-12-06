@@ -12,7 +12,7 @@ Aplikacija učitava CycloneDX JSON SBOM dokument, gradi graf direktnih i tranzit
 
 - C# / .NET 8 (LTS) / ASP.NET Core MVC
 - Entity Framework Core 8 + SQLite
-- Bootstrap 5, JavaScript (kasnije Chart.js i Cytoscape.js)
+- Bootstrap 5, JavaScript, Cytoscape.js 3.35 (graf zavisnosti, lokalno u `wwwroot/lib`), kasnije Chart.js
 - xUnit za automatske testove
 
 ## Preduslovi
@@ -43,6 +43,14 @@ Baza `dependency-analyzer.db` se automatski kreira pri prvom pokretanju (migraci
 4. Klikni **Upload and import**. Otvoriće se stranica *Import Details* sa listom komponenti.
 
 Podržano: **CycloneDX JSON 1.4, 1.5 i 1.6**, najviše **5 MB**. Ostali primeri (ispravni i namerno neispravni) i njihovo očekivano ponašanje opisani su u [Samples/README.md](Samples/README.md).
+
+## Graf zavisnosti (stranica Components)
+
+1. Učitaj `Samples/graph-complex.json` (sadrži sve posebne slučajeve: više roditelja, ciklus, self-reference, nedostajuće reference, izolovane i nedostupne komponente).
+2. Na stranici *Import Details* klikni **View dependency graph** ili u meniju izaberi **Components**.
+3. Na stranici su statistika, interaktivni graf (zoom točkićem, pomeranje prevlačenjem, klik na čvor za detalje), filteri i tabela komponenti.
+
+Dubina u grafu je **deklarisana** zavisnost iz SBOM-a, a ne dokaz da se kod izvršava.
 
 ## Testovi
 

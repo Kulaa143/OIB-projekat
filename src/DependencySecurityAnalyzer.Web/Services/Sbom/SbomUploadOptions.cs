@@ -12,4 +12,10 @@ public class SbomUploadOptions
 
     /// <summary>Maximum number of components in one SBOM (protects memory and the database).</summary>
     public int MaxComponents { get; set; } = 10_000;
+
+    /// <summary>
+    /// Maximum number of declared dependency references ("dependsOn" values) in one SBOM.
+    /// Protects memory and keeps graph analysis fast.
+    /// </summary>
+    public int MaxDependencies { get; set; } = 100_000;
 }

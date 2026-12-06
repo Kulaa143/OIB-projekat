@@ -32,7 +32,9 @@
                 <li class="nav-item">
                     <a class="nav-link @(currentController == "Sbom" ? "active" : "")" asp-controller="Sbom" asp-action="Upload">SBOM Upload</a>
                 </li>
-                <li class="nav-item"><span class="nav-link disabled">Components <span class="badge-soon">soon</span></span></li>
+                <li class="nav-item">
+                    <a class="nav-link @(currentController == "Components" ? "active" : "")" asp-controller="Components" asp-action="Index">Components</a>
+                </li>
                 <li class="nav-item"><span class="nav-link disabled">Dependency Graph <span class="badge-soon">soon</span></span></li>
 
                 <li class="app-nav-section">Security</li>

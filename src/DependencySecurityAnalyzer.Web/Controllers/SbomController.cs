@@ -1,4 +1,3 @@
-using System.Text.Json;
 using DependencySecurityAnalyzer.Web.Models;
 using DependencySecurityAnalyzer.Web.Services;
 using DependencySecurityAnalyzer.Web.Services.Sbom;
@@ -19,9 +18,6 @@ public class SbomController : Controller
     /// reaches the validator and gets a clear message.
     /// </summary>
     private const long RequestBodyLimitBytes = 10 * 1024 * 1024;
-
-    private const int MaxWarningsShown = 10;
-    private const string WarningsTempDataKey = "ImportWarnings";
 
     private readonly ISbomImportService _importService;
     private readonly IProjectService _projectService;
@@ -62,7 +58,6 @@ public class SbomController : Controller
             return View(CreateViewModel(projectName, result.Errors));
         }
 
-        TempData[WarningsTempDataKey] = JsonSerializer.Serialize(result.Warnings.Take(MaxWarningsShown).ToList());
         TempData["ImportMessage"] = $"SBOM imported successfully: {result.ComponentCount} component(s) saved.";
 
         // Post/Redirect/Get: refreshing the result page does not upload the file again.
@@ -78,25 +73,7 @@ public class SbomController : Controller
             return NotFound();
         }
 
-        ViewData["Warnings"] = ReadWarnings();
         return View(run);
-    }
-
-    private IReadOnlyList<string> ReadWarnings()
-    {
-        if (TempData[WarningsTempDataKey] is not string json)
-        {
-            return Array.Empty<string>();
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
-        }
-        catch (JsonException)
-        {
-            return Array.Empty<string>();
-        }
     }
 
     private SbomUploadViewModel CreateViewModel(string? projectName, IReadOnlyList<string> errors) => new()

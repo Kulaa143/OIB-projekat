@@ -1,0 +1,249 @@
+@model ComponentsPageViewModel
+@{
+    ViewData["Title"] = "Components";
+    var graph = Model.Graph;
+}
+
+@if (graph is null)
+{
+    <div class="panel text-center text-muted py-5">
+        <p class="mb-1 fw-semibold">No imports yet.</p>
+        <p class="mb-3 small">Upload a CycloneDX SBOM to see its components and dependency graph.</p>
+        <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Upload SBOM</a>
+    </div>
+    return;
+}
+
+@{
+    var stats = graph.Statistics;
+}
+
+<div id="componentsPage" data-graph-url="@Url.Action("GraphData", "Components", new { runId = graph.AnalysisRunId })">
+
+    <form method="get" asp-action="Index" class="panel d-flex flex-wrap align-items-end gap-2 mb-3" id="runSelectorForm">
+        <div class="flex-grow-1">
+            <label for="runId" class="form-label small text-muted mb-1">Import</label>
+            <select id="runId" name="runId" class="form-select form-select-sm">
+                @foreach (var run in Model.Runs)
+                {
+                    <option value="@run.Id" selected="@(run.Id == graph.AnalysisRunId)">
+                        #@run.Id &middot; @run.ProjectName &middot; @(run.SbomFileName ?? "—") &middot; @run.ImportedAt.ToString("yyyy-MM-dd HH:mm") UTC
+                    </option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Show</button>
+        <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Details" asp-route-id="@graph.AnalysisRunId">Import details</a>
+    </form>
+
+    <div class="alert alert-info small" role="note">
+        <strong>Declared dependencies, not code reachability.</strong>
+        The graph and depth values come from the relationships declared in the SBOM. They show how a package is
+        <em>included</em> in the application, not that its code is ever executed. Exposure based on them is only an
+        <em>estimated exposure</em>.
+    </div>
+
+    @if (!graph.HasDependencyData)
+    {
+        <div class="alert alert-warning small" role="status">
+            <strong>No dependency information.</strong>
+            This SBOM has no <code>dependencies</code> section (or it was imported before dependency analysis existed).
+            Relationships and depth are unknown, so every component is shown as isolated and its exposure is <em>Unknown</em>.
+            Re-upload an SBOM that contains a <code>dependencies</code> section to see the graph.
+        </div>
+    }
+    else if (!graph.HasRoot)
+    {
+        <div class="alert alert-warning small" role="status">
+            <strong>Root component unknown.</strong>
+            The SBOM has no <code>metadata.component</code>, so depth cannot be measured from the application.
+        </div>
+    }
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3">
+            <div class="stat-card"><div class="stat-label">Components</div><div class="stat-value">@stats.TotalComponents</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card stat-direct"><div class="stat-label">Direct</div><div class="stat-value">@stats.Direct</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card stat-transitive"><div class="stat-label">Transitive</div><div class="stat-value">@stats.Transitive</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card stat-unreachable" title="Has relationships, but no declared path from the root"><div class="stat-label">Unreachable</div><div class="stat-value">@stats.Unreachable</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card stat-isolated" title="No declared relationships at all"><div class="stat-label">Isolated</div><div class="stat-value">@stats.Isolated</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card stat-cycle" title="Cyclic relationships found by DFS"><div class="stat-label">Cycles</div><div class="stat-value">@stats.Cycles</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card" title="Dependency entries whose &quot;ref&quot; matches no component"><div class="stat-label">Missing refs</div><div class="stat-value">@stats.MissingRefs</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card" title="&quot;dependsOn&quot; values that match no component"><div class="stat-label">Missing dependsOn</div><div class="stat-value">@stats.MissingDependsOn</div></div>
+        </div>
+    </div>
+    <p class="small text-muted mb-3">
+        Relationships: @stats.Edges &middot; Maximum depth: @stats.MaxDepth &middot;
+        Self-references ignored: @stats.SelfReferences &middot; Duplicate relationships removed: @stats.DuplicateDependencies
+    </p>
+
+    <div class="panel mb-3">
+        <div class="row g-2 align-items-end" id="graphFilters">
+            <div class="col-12 col-lg-5">
+                <span class="form-label small text-muted d-block mb-1">Show</span>
+                <div class="d-flex flex-wrap gap-3">
+                    <div class="form-check form-check-inline m-0">
+                        <input class="form-check-input" type="checkbox" id="filterDirect" value="Direct" checked />
+                        <label class="form-check-label small" for="filterDirect"><span class="legend-dot pos-direct"></span>Direct</label>
+                    </div>
+                    <div class="form-check form-check-inline m-0">
+                        <input class="form-check-input" type="checkbox" id="filterTransitive" value="Transitive" checked />
+                        <label class="form-check-label small" for="filterTransitive"><span class="legend-dot pos-transitive"></span>Transitive</label>
+                    </div>
+                    <div class="form-check form-check-inline m-0">
+                        <input class="form-check-input" type="checkbox" id="filterUnreachable" value="Unreachable" checked />
+                        <label class="form-check-label small" for="filterUnreachable"><span class="legend-dot pos-unreachable"></span>Unreachable</label>
+                    </div>
+                    <div class="form-check form-check-inline m-0">
+                        <input class="form-check-input" type="checkbox" id="filterIsolated" value="Isolated" checked />
+                        <label class="form-check-label small" for="filterIsolated"><span class="legend-dot pos-isolated"></span>Isolated</label>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <label for="filterEcosystem" class="form-label small text-muted mb-1">Ecosystem</label>
+                <select id="filterEcosystem" class="form-select form-select-sm">
+                    <option value="">All ecosystems</option>
+                </select>
+            </div>
+            <div class="col-6 col-lg-2">
+                <label for="filterMaxDepth" class="form-label small text-muted mb-1">Maximum depth</label>
+                <select id="filterMaxDepth" class="form-select form-select-sm">
+                    <option value="">Any</option>
+                    @for (var depth = 1; depth <= stats.MaxDepth; depth++)
+                    {
+                        <option value="@depth">@depth</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-lg-2 d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" id="resetFilters">Reset</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" id="fitGraph">Fit</button>
+            </div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">
+            The root (application) is always shown. "Maximum depth" applies to components that have a depth;
+            unreachable and isolated components are controlled by their own checkboxes.
+        </p>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-8">
+            <div class="panel p-0 graph-panel">
+                <div id="graphStatus" class="graph-status" role="status">
+                    <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div>Loading dependency graph...
+                </div>
+                <div id="dependencyGraph" class="dependency-graph" aria-label="Dependency graph"></div>
+                <div class="graph-legend small">
+                    <span><span class="legend-dot pos-root"></span>Root</span>
+                    <span><span class="legend-dot pos-direct"></span>Direct (depth 1)</span>
+                    <span><span class="legend-dot pos-transitive"></span>Transitive (depth 2+)</span>
+                    <span><span class="legend-dot pos-unreachable"></span>Unreachable</span>
+                    <span><span class="legend-dot pos-isolated"></span>Isolated</span>
+                    <span><span class="legend-line"></span>Cyclic relationship</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <aside class="panel h-100" id="componentDetails" aria-live="polite">
+                <h2 class="h6 mb-2">Component details</h2>
+                <p class="text-muted small mb-0" id="detailsEmpty">Click a component in the graph or in the table to see its details.</p>
+                <dl class="row small mb-0 d-none" id="detailsList">
+                    <dt class="col-4">Name</dt><dd class="col-8 text-break" data-field="name"></dd>
+                    <dt class="col-4">Version</dt><dd class="col-8 text-break" data-field="version"></dd>
+                    <dt class="col-4">Type</dt><dd class="col-8" data-field="type"></dd>
+                    <dt class="col-4">Ecosystem</dt><dd class="col-8" data-field="ecosystem"></dd>
+                    <dt class="col-4">PURL</dt><dd class="col-8 text-break"><code data-field="purl"></code></dd>
+                    <dt class="col-4">bom-ref</dt><dd class="col-8 text-break"><code data-field="bomRef"></code></dd>
+                    <dt class="col-4">Position</dt><dd class="col-8" data-field="position"></dd>
+                    <dt class="col-4">Depth</dt><dd class="col-8" data-field="depth"></dd>
+                    <dt class="col-4">Required by</dt><dd class="col-8 text-break" data-field="parents"></dd>
+                    <dt class="col-4">Depends on</dt><dd class="col-8 text-break" data-field="children"></dd>
+                    <dt class="col-4">Shortest declared path</dt><dd class="col-8 text-break" data-field="path"></dd>
+                    <dt class="col-4">In a cycle</dt><dd class="col-8" data-field="cycle"></dd>
+                </dl>
+            </aside>
+        </div>
+    </div>
+
+    @if (graph.Cycles.Count > 0 || graph.Warnings.Count > 0)
+    {
+        <div class="row g-3 mb-3">
+            @if (graph.Cycles.Count > 0)
+            {
+                <div class="col-lg-6">
+                    <div class="panel h-100">
+                        <h2 class="h6 mb-2">Cycles (@stats.Cycles)</h2>
+                        <p class="small text-muted">One representative cycle for each cyclic relationship found by DFS (not every possible cyclic path).</p>
+                        <ul class="small mb-0">
+                            @foreach (var cycle in graph.Cycles.Take(20))
+                            {
+                                <li class="text-break">@string.Join(" → ", cycle)</li>
+                            }
+                        </ul>
+                        @if (graph.Cycles.Count > 20)
+                        {
+                            <p class="small text-muted mb-0 mt-1">and @(graph.Cycles.Count - 20) more.</p>
+                        }
+                    </div>
+                </div>
+            }
+            @if (graph.Warnings.Count > 0)
+            {
+                <div class="col-lg-6">
+                    <div class="panel h-100">
+                        <h2 class="h6 mb-2">Import warnings (@graph.Warnings.Count)</h2>
+                        <ul class="small mb-0">
+                            @foreach (var warning in graph.Warnings)
+                            {
+                                <li class="text-break">@warning</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <div class="panel">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 mb-0">Component list</h2>
+            <span class="small text-muted" id="tableCount"></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Version</th>
+                        <th>Ecosystem</th>
+                        <th>Position</th>
+                        <th class="text-end">Depth</th>
+                        <th class="text-end">Required by</th>
+                        <th class="text-end">Depends on</th>
+                    </tr>
+                </thead>
+                <tbody id="componentTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/cytoscape/dist/cytoscape.min.js"></script>
+    <script src="~/js/components-graph.js" asp-append-version="true"></script>
+}

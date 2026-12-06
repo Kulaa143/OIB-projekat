@@ -1,5 +1,6 @@
 using DependencySecurityAnalyzer.Web.Data;
 using DependencySecurityAnalyzer.Web.Services;
+using DependencySecurityAnalyzer.Web.Services.Graph;
 using DependencySecurityAnalyzer.Web.Services.Sbom;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,10 +22,12 @@ builder.Services.Configure<SbomUploadOptions>(builder.Configuration.GetSection(S
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ISbomImportService, SbomImportService>();
+builder.Services.AddScoped<IComponentGraphService, ComponentGraphService>();
 
 // Stateless helpers: one shared instance is enough.
 builder.Services.AddSingleton<ISbomFileValidator, SbomFileValidator>();
 builder.Services.AddSingleton<ICycloneDxParser, CycloneDxParser>();
+builder.Services.AddSingleton<IDependencyGraphAnalyzer, DependencyGraphAnalyzer>();
 
 var app = builder.Build();
 

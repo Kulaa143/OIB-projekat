@@ -14,6 +14,29 @@ public class ParsedSbom
 
     /// <summary>All unique components (nested components are flattened). Does not include the root.</summary>
     public IReadOnlyList<ParsedComponent> Components { get; init; } = Array.Empty<ParsedComponent>();
+
+    /// <summary>
+    /// True when the document contains a "dependencies" array (even an empty one).
+    /// False means the SBOM gives no information about relationships, so depth/exposure are unknown.
+    /// </summary>
+    public bool HasDependencySection { get; init; }
+
+    /// <summary>
+    /// Entries of the CycloneDX "dependencies" section exactly as declared (ref -> dependsOn).
+    /// They are NOT checked against the components here; DependencyGraphAnalyzer does that.
+    /// </summary>
+    public IReadOnlyList<ParsedDependency> Dependencies { get; init; } = Array.Empty<ParsedDependency>();
+}
+
+/// <summary>
+/// One entry of the CycloneDX "dependencies" section: the component identified by Ref
+/// directly depends on every component listed in DependsOn.
+/// Example: { "ref": "my-app", "dependsOn": ["pkg:npm/express@4.17.1"] }.
+/// </summary>
+public class ParsedDependency
+{
+    public string Ref { get; init; } = string.Empty;
+    public IReadOnlyList<string> DependsOn { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>

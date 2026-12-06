@@ -15,7 +15,7 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "8.0.34");
 
             modelBuilder.Entity("DependencySecurityAnalyzer.Web.Models.AnalysisRun", b =>
                 {
@@ -26,9 +26,25 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("DuplicateDependencyCount")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("HasDependencyData")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ImportWarnings")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MissingDependsOnCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MissingRefCount")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("ProjectId")
                         .HasColumnType("INTEGER");
@@ -40,6 +56,9 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
                     b.Property<string>("SbomSpecVersion")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("SelfReferenceCount")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("TEXT");
@@ -205,7 +224,7 @@ namespace DependencySecurityAnalyzer.Web.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.PrimitiveCollection<string>("Aliases")
+                    b.Property<string>("Aliases")
                         .IsRequired()
                         .HasColumnType("TEXT");
 

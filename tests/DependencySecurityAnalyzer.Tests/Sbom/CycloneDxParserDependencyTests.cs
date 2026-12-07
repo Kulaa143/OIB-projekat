@@ -173,7 +173,7 @@ public class CycloneDxParserDependencyTests
     }
 
     [Fact]
-    public void Day2Rule_ConflictingBomRefs_StillRejectsTheSbom()
+    public void ConflictingBomRefs_AreRejected_EvenWithDependencies()
     {
         // Two different packages with the same bom-ref must not be merged, even when dependencies exist.
         var json = """

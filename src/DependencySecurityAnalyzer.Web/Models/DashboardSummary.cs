@@ -18,17 +18,4 @@ public class DashboardSummary
     /// <summary>All component–OSV record links, in all runs, including findings not re-confirmed by the latest check.</summary>
     public int FindingCount { get; init; }
     public int UnverifiedFindingCount { get; init; }
-
-    public IReadOnlyList<RecentAnalysisItem> RecentAnalyses { get; init; } = Array.Empty<RecentAnalysisItem>();
-}
-
-/// <summary>One row in the "Recent analyses" table.</summary>
-public class RecentAnalysisItem
-{
-    public int AnalysisRunId { get; init; }
-    public string ProjectName { get; init; } = string.Empty;
-    public string? SbomFileName { get; init; }
-    public AnalysisStatus Status { get; init; }
-    public DateTime StartedAt { get; init; }
-    public int ComponentCount { get; init; }
 }

@@ -30,7 +30,7 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var summary = await _dashboardService.GetSummaryAsync(RecentRunCount, cancellationToken);
+        var summary = await _dashboardService.GetSummaryAsync(cancellationToken);
 
         // First page of "Istorija analiza" (newest imports, with their OSV check state).
         var history = await _historyService.GetAsync(new AnalysisHistoryFilter { Page = 1 }, cancellationToken);

@@ -9,5 +9,5 @@ namespace DependencySecurityAnalyzer.Web.Services;
 /// </summary>
 public interface IDashboardService
 {
-    Task<DashboardSummary> GetSummaryAsync(int recentCount = 5, CancellationToken cancellationToken = default);
+    Task<DashboardSummary> GetSummaryAsync(CancellationToken cancellationToken = default);
 }

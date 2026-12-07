@@ -77,7 +77,7 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 | `OsvPackageQueryBuilder` (statička) | od sačuvane komponente pravi upit `(ekosistem, ime paketa, verzija)` **ili** razlog zašto upit nije pouzdan | `PackageUrl`, `EcosystemResolver` |
 | `OsvClient` (typed HttpClient) | `POST https://api.osv.dev/v1/query`, stranice rezultata (`page_token`), limit veličine odgovora, pretvaranje grešaka u `OsvQueryResult` (nikad izuzetak za OSV probleme) | `HttpClient` iz `IHttpClientFactory` |
 | `OsvVulnerabilityMapper` (statička) | kopira OSV zapis u entitet `Vulnerability` (ID, alijasi, opis, datumi, CVSS vektor, ozbiljnost izvora, linkovi); čista logika, bez I/O | — |
-| `VulnerabilityScanService` (scoped) | orkestracija: upiti → grupisanje → paralelni pozivi (najviše 4) → upis ranjivosti i nalaza → statusi → jedan `SaveChanges` | `IOsvClient`, `AppDbContext` |
+| `VulnerabilityScanService` (scoped) | orkestracija: upiti → grupisanje → paralelni pozivi (najviše 4) → upis ranjivosti i nalaza → statusi → jedan `SaveChanges`; vreme provere uzima iz `TimeProvider`-a (sistemski sat, a u testovima test sat) | `IOsvClient`, `AppDbContext` |
 | `SbomController.ScanVulnerabilities` | POST akcija (anti-forgery), poruka o ishodu, *Post/Redirect/Get* | `IVulnerabilityScanService` |
 | `VulnerabilityScanSummary` (`Models`) | brojevi po statusu i broj potvrđenih / ranijih nalaza; računa se iz komponenti | — |
 
@@ -187,6 +187,8 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 | `Vulnerability` | Podaci iz OSV.dev, **ne menja ih ručna verifikacija** | `OsvId`, `Aliases` (CVE, GHSA…), `Summary`, `Details`, `CvssVector`, `CvssScore` (uvek `null` iz OSV-a, vidi Algoritmi), `SourceSeverity`, `References`, `PublishedAt`, `ModifiedAt`, `RetrievedAt` |
 | `Finding` | „Komponenta X ima ranjivost Y“ + naša analiza | od Dana 4: `FirstDetectedAt`, `LastConfirmedAt`; `VerificationStatus`, `VerificationNote`, `VerifiedAt`; `ExposureStatus`, `ExposureFactor`, `RiskScore` postoje, ali se od Faze 4 skor **računa pri prikazu** (`RiskScoringService`) i ne upisuje |
 
+**Kolone koje se namerno ne popunjavaju:** `Finding.ExposureStatus`, `Finding.ExposureFactor`, `Finding.RiskScore` i `Vulnerability.CvssScore` postoje u šemi, ali se izloženost, CVSS iz vektora i skor rizika **računaju pri prikazu** (`RiskScoringService`, `CvssCalculator`), pa se ne upisuju. `AnalysisRun.Status` je za uspešan uvoz uvek `Imported` (neuspešan uvoz se ne čuva). Kolone su zadržane da bi se izbegla migracija; o njihovom uklanjanju se odlučuje posebno.
+
 ### Važne projektne odluke
 
 1. **Komponente pripadaju `AnalysisRun`-u, ne direktno projektu.** Svako učitavanje SBOM-a je poseban snimak, pa stranica **Istorija analiza** može da prikaže kako se stanje menjalo.
@@ -214,7 +216,7 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 - **Jezik interfejsa:** srpski (latinica), `<html lang="sr-Latn">`. Prevedeni su samo tekstovi koje korisnik vidi (naslovi, meni, dugmad, poruke o greškama i upozorenja). Imena klasa, metoda, promenljivih, JSON polja, API putanje (`/Sbom/Upload`, `/Components/GraphData`), tabele u bazi i enum vrednosti ostaju na engleskom.
 - **Prikaz enum vrednosti:** enum se u bazi čuva na engleskom (`Imported`), a za prikaz se prevodi na jednom mestu: `Models/DisplayText.cs` (npr. `Imported` → „Uvezeno“). U grafu isto radi mapa `POSITION_LABELS` u `components-graph.js` (`Direct` → „Direktna“). Tako prevod ne utiče na logiku i podatke.
 - `Views/Shared/_Layout.cshtml`: zajednički izgled, sa tamnom bočnom navigacijom i gornjom trakom.
-- Stranice koje još nisu urađene prikazane su kao onemogućene (*uskoro*), da bi struktura bila vidljiva bez lažnih podataka.
+- Sve stranice iz menija su urađene. Ranije su nedovršene stranice bile prikazane kao onemogućene (*uskoro*); te oznake su uklonjene kada su stranice napravljene.
 - Na malim ekranima bočni meni se otvara dugmetom **Meni** (`wwwroot/js/site.js`).
 - Razor automatski HTML-enkoduje sve izraze `@...`. To štiti od XSS napada kada budemo prikazivali opise ranjivosti iz OSV-a.
 - **Komponente** (Dan 3, `/Components`): izbor uvoza, 8 statističkih kartica, filteri, interaktivni graf (zoom, pomeranje, klik na čvor), panel detalja, lista ciklusa i upozorenja, tabela komponenti. Stranica ima stanje učitavanja i greške, a jasna napomena kaže da graf prikazuje *deklarisane* zavisnosti, a ne izvršavanje koda.
@@ -245,7 +247,7 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 - **Tastatura:**
   - link „Preskoči na sadržaj“ je prvi element na stranici i vidi se tek kada dobije fokus;
   - svi linkovi, dugmad i redovi tabele imaju vidljiv obris fokusa (`:focus-visible`), od redizajna teal na svetloj i svetli teal na tamnoj pozadini;
-  - aktivna stavka menija ima `aria-current="page"`, a stavke „uskoro“ imaju `aria-disabled="true"`.
+  - aktivna stavka menija ima `aria-current="page"` (stavke „uskoro“ sa `aria-disabled="true"` više ne postoje).
 - **Duge vrednosti:** verzije, PURL i `bom-ref` mogu biti dugi stringovi bez razmaka (npr. Syft digest od 78 znakova). Pravilo `overflow-wrap: anywhere` važi za `dd` u panelima i za klasu `value-break`, pa se takve vrednosti prelamaju unutar kartice. U tabelama je ćelija široka 7–18 rem, pa se kratke verzije ne lome.
 - **Smanjeno kretanje:** ako korisnik u operativnom sistemu uključi „smanji animacije“ (`prefers-reduced-motion`), animacije se isključuju (npr. klizanje menija).
 - **Šta se nije menjalo:** kontroleri, servisi, modeli i baza. Nema nove teme (dark/light režim je van plana), novih biblioteka ni promene rasporeda stranica.

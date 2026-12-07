@@ -1,7 +1,7 @@
 # STANJE PROJEKTA — Dependency Security Analyzer
 
 **Rok za predaju:** 14. decembar 2026.
-**Poslednje ažuriranje:** 7. decembar 2026. (Faza 6 — grafikoni, implementirana i proverena; Faze 1–6 i redizajn **nisu commit-ovani**)
+**Poslednje ažuriranje:** 7. decembar 2026. (Faza 6.5, korak 2 — sređivanje projekta, implementirano, provereno, commit-ovano i push-ovano; sve faze do 6.5 su na GitHub-u.)
 
 ## Završeni dani
 
@@ -21,6 +21,9 @@
 - [x] **Faza 5A (2026-12-06):** stranice Preporuke (po komponenti, prioritet po riziku, „OSV podatak“ naspram „Heuristički predlog“, verzije sa ispravkom samo iz OSV-a, link na Detalje ranjivosti) i Istorija analiza (svi uvozi sa brojevima i stanjem OSV provere: samo uvoz / završena / nepotpuna / neuspela / bez upita). Bez migracije. Build 0 upozorenja, **502/502** testa, provera u browseru (desktop i 375 px, uključujući stvarno neuspelu proveru) na privremenoj bazi. **Izmene nisu commit-ovane** (čeka odobrenje).
 - [x] **Vizuelni redizajn (2026-12-07):** „Technical / Professional“, teal akcenat, tamni meni i svetao sadržaj. Novi tokeni i zajedničke komponente u `site.css`, ikonice u meniju, podnaslov stranice, nova kontrolna tabla (raspodela nalaza po CVSS-u i po procenjenom riziku, matrica dubina × ozbiljnost, poslednji uvoz sa akcijama), redizajniran graf (istaknuta putanja od korena do izabrane komponente, bolja legenda i kontrole), ujednačene ostale stranice. Bez nove biblioteke, bez promene baze i poslovnih algoritama. Build 0 upozorenja, **543/543** testa, provera u browseru (desktop, tablet 768 px, mobilni 375 px, prazna baza) na privremenoj kopiji baze. **Nije commit-ovano.**
 - [x] **Faza 6 (2026-12-07):** grafikoni na kontrolnoj tabli (Chart.js 4.6.3, lokalno): procenjeni rizik, nalazi po dubini zavisnosti (po CVSS ozbiljnosti) i komponente sa najviše ranjivosti (klik otvara nalaze). Svaki grafikon ima tabelu sa istim podacima. Trend kroz istoriju namerno nije urađen. Bez promene baze i algoritama. Build 0 upozorenja, **553/553** testa, provera u browseru (desktop, tablet 768 px, mobilni 375 px, prazna baza) na privremenoj bazi. Dopuna: klik na komponentu filtrira po tačnom `ComponentId`, a ne tekstualnom pretragom. **Nije commit-ovano.**
+- [x] **Faza 6.5, korak 1 (2026-12-07):** rezervna kopija projekta i baze u `D:\dsa-backup\2026-12-07_faza6.5-korak1\` (projekat sa `.git`, baza kopirana SQLite Online Backup API-jem, sadržaj proveren), pregled Git izmena i stanja baze. Ništa u projektu nije menjano.
+- [x] **Git checkpoint (2026-12-07):** izmene Faza 1–6 i redizajna commit-ovane u 4 commit-a (`3fe1ae4` backend, `c3b1b06` interfejs i grafikoni, `e1c7f1c` testovi, `b5642da` dokumentacija) i push-ovane na GitHub zajedno sa `4e6933f`, `d253ce1` i `6373f8c`. Napomene „nije commit-ovano“ i „nije push-ovano“ u stavkama iznad opisuju stanje pre ovog checkpoint-a.
+- [x] **Faza 6.5, korak 2 (2026-12-07):** sređivanje projekta bez promene funkcionalnosti, baze i arhitekture (detalji ispod). Build 0 upozorenja, **552/552** testa, provera u browseru (desktop i 375 px) na privremenoj kopiji baze. Commit-ovano i push-ovano 07.12. (jedan commit „Faza 6.5“).
 
 ## Završene funkcionalnosti
 
@@ -110,12 +113,12 @@
 ### Faza 2 (2026-12-06) — dizajn sistem, kontrast, pristupačnost
 - **Dizajn tokeni** u `wwwroot/css/site.css` (`:root`): sve boje na jednom mestu; kartice i paneli dele iste tokene za ivicu i radijus.
 - **WCAG ispravke** (izmereno pre i posle, vidi `Testiranje.md`):
-  - naslovi sekcija u meniju i „uskoro“: 3.75 → 6.96 : 1;
+  - naslovi sekcija u meniju i „uskoro“: 3.75 → 6.96 : 1 (stavke „uskoro“ su kasnije uklonjene iz menija);
   - izolovani čvor: 2.51 → 4.67 : 1;
   - grane grafa: 1.46 → 3.43 : 1;
   - izabrani čvor: 2.10 → 4.41 : 1;
   - fokus na tamnom meniju: 1.33 → 8.33 : 1.
-- **Pristupačnost:** link „Preskoči na sadržaj“, vidljiv `:focus-visible` obris, `aria-current="page"` na aktivnoj stavci menija, `aria-disabled` na stavkama „uskoro“, `prefers-reduced-motion`.
+- **Pristupačnost:** link „Preskoči na sadržaj“, vidljiv `:focus-visible` obris, `aria-current="page"` na aktivnoj stavci menija, `aria-disabled` na stavkama „uskoro“ (stavke kasnije uklonjene), `prefers-reduced-motion`.
 - **Duge vrednosti:** `overflow-wrap: anywhere` za `dd` u panelima i klasu `value-break` (kolona Verzija na stranicama Detalji uvoza i Komponente). Syft digest se sada prelama unutar kartice na 375 px. Ovo je rešena stavka iz Faze 1.
 - **Graf:** `components-graph.js` čita boje iz CSS tokena (jedan izvor istine).
 - **Testovi:** novi `Ui/DesignTokenContrastTests.cs` (26 testova). Test `.csproj` kopira `site.css` u izlazni folder.
@@ -143,7 +146,7 @@
 - `Finding.FixedVersion` se popunjava pri OSV proveri iz `affected[].ranges` (`OsvVulnerabilityMapper.ReadFixedVersions`); verzija se ne izmišlja.
 - Detalji uvoza: link „detalji“ uz svaki OSV zapis; red sa nalazom se prelama, pa tabela više nije šira od kartice.
 - Bez novih tabela i migracija.
-- Testovi: `Vulnerabilities/VulnerabilityGroupingTests.cs` (15), `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (17), +1 u `VulnerabilityScanServiceTests`.
+- Testovi: `Vulnerabilities/VulnerabilityGroupingTests.cs` (15), `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (17; od Faze 6.5 podeljen na `VulnerabilityReportServiceTests` i `FindingVerificationServiceTests`), +1 u `VulnerabilityScanServiceTests`.
 
 ### Faza 5 (2026-12-06) — Graf zavisnosti
 
@@ -153,7 +156,7 @@
 - `wwwroot/js/graph-common.js` (izdvojen raspored i tokeni boja, koristi ga i stranica Komponente) i `wwwroot/js/dependency-graph.js`.
 - `site.css`: tokeni `--risk-critical/high/medium/low/noscore`, `--vuln-none/unknown/rejected` i klase legende.
 - Bez novih biblioteka, tabela i migracija.
-- Testovi: `Vulnerabilities/NodeVulnerabilityStateTests.cs` (16), +3 u `VulnerabilityReportAndVerificationTests`, +17 u `DesignTokenContrastTests`.
+- Testovi: `Vulnerabilities/NodeVulnerabilityStateTests.cs` (16; od Faze 6.5 u `Graph/`), +3 u `VulnerabilityReportAndVerificationTests` (od Faze 6.5 `Graph/ComponentVulnerabilitySummaryTests`), +17 u `DesignTokenContrastTests`.
 
 ### Faza 5A (2026-12-06) — Preporuke i Istorija analiza
 
@@ -186,7 +189,7 @@
   - **A — Procenjeni rizik:** broj aktivnih nalaza po kategoriji (Kritičan, Visok, Srednji, Nizak; „0.0“ samo ako postoji). „Nije izračunat“ je uvek prikazan, kao šuplja siva traka, nikad kao 0 ili kao boja ozbiljnosti.
   - **C — Nalazi po dubini zavisnosti:** složene trake (direktne, dubina 2, dubina 3+, nepoznata), podeljene po **CVSS ozbiljnosti** (OSV podatak). Ne prikazuje se ako SBOM nema `dependencies`.
   - **B — Komponente sa najviše ranjivosti:** prvih 8; dužina = broj različitih ranjivosti (OSV zapisi istog CVE-a broje se jednom), boja = najviši procenjeni rizik; tooltip daje i broj nalaza i dubinu; klik vodi na Ranjivosti tog uvoza filtrirane po tačnoj komponenti (`/Vulnerabilities?runId=…&componentId=…`).
-- **Dopuna Faze 6 — filter po komponenti:** novo polje `VulnerabilityFilter.ComponentId`, primenjeno u postojećem `VulnerabilityReportService.ApplyFilter` (bez novog servisa, bez promene agregacije). Filter se kombinuje sa ostalim filterima, čuva se pri promeni stranice i u formi (skriveno polje); na stranici Ranjivosti piše koja je komponenta izabrana, uz link „Prikaži sve komponente“. ID komponente iz drugog uvoza ne prikazuje ništa i daje jasnu poruku (uvozi se nikad ne mešaju). Testovi: 4 nova u `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs`.
+- **Dopuna Faze 6 — filter po komponenti:** novo polje `VulnerabilityFilter.ComponentId`, primenjeno u postojećem `VulnerabilityReportService.ApplyFilter` (bez novog servisa, bez promene agregacije). Filter se kombinuje sa ostalim filterima, čuva se pri promeni stranice i u formi (skriveno polje); na stranici Ranjivosti piše koja je komponenta izabrana, uz link „Prikaži sve komponente“. ID komponente iz drugog uvoza ne prikazuje ništa i daje jasnu poruku (uvozi se nikad ne mešaju). Testovi: 4 nova u `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (od Faze 6.5 `VulnerabilityReportServiceTests`).
   - **D — Trend kroz istoriju:** **nije urađen** (uvozi su različiti SBOM-ovi i projekti, nalazi čuvaju samo poslednju proveru, OSV baza se menja; vidi Algoritmi, 14).
   - **E — Toplotna mapa dubina × ozbiljnost:** nije poseban grafikon; isti podaci su u grafikonu C i u tabeli ispod njega (postojeća matrica).
 - **Tačnost:** sve brojeve računa `RiskOverview` na serveru (nova funkcija `TopComponentsOf`); JavaScript (`wwwroot/js/dashboard-charts.js`) samo crta. Odbačeni nalazi su isključeni iz svih grafikona; zbir svakog grafikona je jednak broju aktivnih nalaza (test).
@@ -194,14 +197,28 @@
 - **Stara HTML traka za CVSS i rizik je uklonjena** (zamenili su je grafikoni A i C; CVSS brojevi su u legendi grafikona C i u tabeli).
 - **Testovi:** 6 novih u `Reports/RiskOverviewTests.cs`.
 
+### Faza 6.5 (2026-12-07) — sređivanje projekta
+
+Cilj: projekat preglednije organizovati i ukloniti mrtav kod, **bez promene funkcionalnosti, baze, arhitekture i dizajna**. Nema novih biblioteka ni migracija.
+
+- **A — imena fajlova:** `Claude.md` → `CLAUDE.md` (u Git-u zabeleženo sa `git mv -f`, jer Git na Windows-u ne vidi promenu samo velikih i malih slova); `Services/Osv/OsvPackageQuery.cs` → `OsvPackageQueryBuilder.cs` (fajl nosi ime glavne klase; imena tipova i namespace nisu menjani).
+- **B — `RecentAnalyses`:** uklonjeni nekorišćeno svojstvo `DashboardSummary.RecentAnalyses`, klasa `RecentAnalysisItem`, parametar `recentCount` i jedan suvišan SQL upit iz `DashboardService`. Tabelu poslednjih uvoza na kontrolnoj tabli i dalje puni `AnalysisHistoryService` (bez promene). Uklonjena su 2 testa koja su proveravala samo uklonjeni deo.
+- **C — jQuery:** uklonjeni `wwwroot/lib/jquery`, `jquery-validation`, `jquery-validation-unobtrusive` (16 fajlova), `Views/Shared/_ValidationScriptsPartial.cshtml` i učitavanje `jquery.min.js` u `_Layout.cshtml`. Nijedan naš JS fajl nije koristio jQuery, Bootstrap 5 ga ne zahteva, a validacija u browser-u nije bila uključena. Validacija na serveru nije menjana.
+- **D — CSS:** iz `site.css` uklonjena pravila bez ijedne upotrebe u prikazima, JS-u i kodu: `.badge-soon`, `.stat-card`, `.stat-label`, `.stat-value`, `.skeleton` sa `@keyframes skeleton`, `.pagination`, `.legend-ring` (61 linija). Iz grupnih selektora uklonjen je samo nekorišćeni deo (`.panel` i `.metric-value` ostaju).
+- **E — raspored testova:** `Osv/PackageUrlTests` → `Sbom/`, `Services/DashboardServiceTests` → `Reports/`, `Vulnerabilities/NodeVulnerabilityStateTests` → `Graph/`; test `Day2Rule_…` preimenovan u `ConflictingBomRefs_AreRejected_EvenWithDependencies`.
+- **F — podela velike test klase:** `VulnerabilityReportAndVerificationTests` (24 testa) → `VulnerabilityReportServiceTests` (13), `FindingVerificationServiceTests` (8), `Graph/ComponentVulnerabilitySummaryTests` (3), sa zajedničkim podacima u `VulnerabilityTestData`.
+- **G — `TimeProvider`:** `VulnerabilityScanService` prima opcioni `TimeProvider` (u aplikaciji sistemski sat, isti obrazac kao `FindingVerificationService`; DI registracija nije menjana). Testovi umesto 8 × `Task.Delay(20)` pomeraju `TestClock`. Dodat 1 test.
+- **H — dokumentacija:** pregled testova po folderima na početku `Testiranje.md` i odeljak o Fazi 6.5 na kraju; ispravljeni zastareli opisi (stavke „uskoro“, `FixedVersion` „Dan 7“, `Samples/README.md`); u `Arhitektura.md` objašnjeno koje kolone se namerno ne popunjavaju.
+- **Nije menjano:** baza i migracije, modeli i DB kolone, JSON/SBOM primeri, `.claude/launch.json`, verzije .NET-a, Bootstrap-a, Cytoscape-a i Chart.js.
+
 ## Trenutno stanje aplikacije
 
 - **Okruženje:** lokacija `D:\DependencySecurityAnalyzer`; cilj **.NET 8 (`net8.0`)**, SDK 8.0.202, runtime 8.0.3.
 - **Disk:** na C: je oko **22 GB** slobodno (2026-12-06), posle premeštanja ličnih fakultetskih materijala na D: i uklanjanja starog NuGet keša.
 - **NuGet keš je na D:** korisničke promenljive okruženja `NUGET_PACKAGES = D:\DevCache\nuget\packages` i `NUGET_HTTP_CACHE_PATH = D:\DevCache\nuget\http-cache`. Projekat se ne menja; `project.assets.json` koristi samo `D:\DevCache\nuget\packages`. Visual Studio, VS Code i terminali pokrenuti pre ove izmene moraju se ponovo pokrenuti da bi videli nove promenljive.
 - **Lokalni alat `dotnet-ef` 8.0.34** (manifest `dotnet-tools.json` u korenu projekta) radi iz keša na D:. Posle premeštanja keša, .NET keš za pronalaženje alata (`C:\Users\W10\.dotnet\toolResolverCache\1\dotnet-ef`) pokazivao je na obrisani folder na C:, pa je preimenovan u `dotnet-ef.bak`; `dotnet tool restore` je napravio novi, ispravan zapis.
-- **Build (2026-12-07, Faza 6):** `dotnet build DependencySecurityAnalyzer.sln --no-incremental` daje 0 upozorenja i 0 grešaka.
-- **Testovi (2026-12-07, Faza 6):** **553/553 prošlo** (274 posle Dana 4 + 13 u Fazi 1 + 26 u Fazi 2 + 20 u Fazi 3 + 70 u Fazi 4 + 33 u Fazi 4A + 36 u Fazi 5 + 30 u Fazi 5A + 41 u redizajnu + 10 u Fazi 6).
+- **Build (2026-12-07, Faza 6.5):** `dotnet build DependencySecurityAnalyzer.sln --no-incremental` daje 0 upozorenja i 0 grešaka.
+- **Testovi (2026-12-07, Faza 6.5):** **552/552 prošlo** (274 posle Dana 4 + 13 u Fazi 1 + 26 u Fazi 2 + 20 u Fazi 3 + 70 u Fazi 4 + 33 u Fazi 4A + 36 u Fazi 5 + 30 u Fazi 5A + 41 u redizajnu + 10 u Fazi 6 − 2 uklonjena + 1 novi u Fazi 6.5). Pregled po folderima: `Documentation/Testiranje.md`.
 - **Migracije:** `InitialCreate`, `AddComponentType`, `AddDependencyGraphInfo`, `AddVulnerabilityScanInfo`. `dotnet ef migrations has-pending-model-changes` kaže da nema razlika.
 - **Ručna provera Dana 4 (2026-12-06):** pravi OSV.dev upiti za uvoze #3 (23 nalaza) i #7 (78 nalaza, uključujući Maven `jackson-databind`); ponovljena provera bez duplikata; konzola bez grešaka; mobilni prikaz bez horizontalnog skrolovanja. Rezervna kopija baze pre Dana 4: `D:\dsa-temp\dependency-analyzer.before-day4.db`.
 - **Ručna browser provera lokalizacije (2026-12-06):** Kontrolna tabla, Projekti, Otpremanje SBOM-a, Detalji uvoza, Komponente (graf, panel detalja, filteri, tabela), poruka o uspehu, serverske greške (neispravan JSON, ne-CycloneDX, neispravan `dependsOn`), JS greške (pogrešna ekstenzija, fajl > 5 MB), 404 stranica, mobilni prikaz (375 px, bez horizontalnog skrolovanja, meni „Meni“), prikaz slova čćšžđ ČĆŠŽĐ.
@@ -265,7 +282,7 @@
   - sortiranje po riziku, grupisanje po CVE-u i oznaka „Ručno verifikovano“ urađeni su u Fazi 4A;
   - polja `Finding.ExposureFactor` i `Finding.RiskScore` u bazi ostaju prazna (namerno).
 - **Širina tabele komponenti:** uočeno u Fazi 4, **rešeno u Fazi 4A** (red sa nalazom se prelama; tabela pri 1024 px staje u karticu).
-- **OSV ograničenja (Dan 4):** upiti idu po paketu (`/v1/query`, ne `/v1/querybatch`); nema automatskog ponovnog pokušaja; `Finding.FixedVersion` se još ne popunjava (Dan 7); isti problem može imati dva OSV zapisa (npr. `GHSA-…` i `PYSEC-…` sa istim CVE-om) i oba se prikazuju; nalazi se ne brišu automatski (namerno).
+- **OSV ograničenja (Dan 4):** upiti idu po paketu (`/v1/query`, ne `/v1/querybatch`); nema automatskog ponovnog pokušaja; `Finding.FixedVersion` se popunjava od Faze 4A, samo iz OSV opsega (ranije je bio planiran za Dan 7); isti problem može imati dva OSV zapisa (npr. `GHSA-…` i `PYSEC-…` sa istim CVE-om) i oba se prikazuju; nalazi se ne brišu automatski (namerno).
 - **Statusi „Provera nije uspela“ i „Provera nije kompletna“** nisu izazvani ručno u browseru; pokriveni su automatskim testovima.
 - **Provera blokira zahtev:** OSV provera radi unutar HTTP zahteva (za demo SBOM-ove traje nekoliko sekundi). Za vrlo velike SBOM-ove bilo bi bolje pozadinsko izvršavanje, ali to nije urađeno.
 - **Ranjivosti i verifikacija, šta je ostalo (Faza 4A):**
@@ -296,6 +313,7 @@ Dani 1–4 su završeni (vidi gore). Ostatak rada ide po fazama koje je korisnik
 | 5A | Preporuke, Istorija analiza (obavezno) | 11–12.12. (urađeno 06.12.) | ✅ implementirano, čeka commit |
 | R | Vizuelni redizajn (teal, kontrolna tabla, graf, ujednačene stranice) | urađeno 07.12. | ✅ implementirano, čeka commit |
 | 6 | Grafikoni (Chart.js 4.6.3, lokalno; ECharts razmotren i odbačen) | 12.12. (urađeno 07.12.) | ✅ implementirano, čeka commit |
+| 6.5 | Zaštita stanja (rezervna kopija, Git checkpoint) i sređivanje projekta | 07.12. | ✅ commit-ovano i push-ovano (kao i Faze 1–6 i R) |
 | 7 | Opciono: Grype i MCP alati | — | |
 | 8 | Bezbednost i end-to-end test | 13.12. | |
 | 9 | Dokumentacija i odbrana | 13.12. | |
@@ -305,15 +323,13 @@ Ako zakasnimo, skraćuje se ovim redom: Faza 7, zatim dodatni grafikoni iz Faze 
 
 ## Preostali zadaci
 
-- Commit izmena Faza 1–6 i redizajna (čeka odobrenje).
-- Push lokalnih commit-a `4e6933f`, `d253ce1`, `6373f8c` i budućih commit-a Faza 1–5A (čeka odobrenje).
 - Faze 7–9 iz tabele iznad. **Sav novi tekst u interfejsu pisati na srpskom (latinica).**
-- Privremeni fajlovi van projekta, koji se mogu obrisati uz odobrenje: `D:\dsa-temp\phase1-browser\` (privremena baza za browser proveru Faza 1 i 2), `D:\dsa-temp\phase3\` (baza za merenje performansi, oko 8 MB), `D:\dsa-temp\phase4\`, `D:\dsa-temp\phase4a\`, `D:\dsa-temp\phase5\` i `D:\dsa-temp\phase5a\` (privremene baze za browser proveru Faza 4, 4A, 5 i 5A; Faza 5 sadrži i sintetički SBOM od 2001 komponente, oko 0,3 MB), `D:\dsa-temp\redesign\` (kopija baze iz Faze 5A i prazna baza za proveru redizajna i Faze 6), `D:\dsa-temp\chartjs-dl\` (preuzeti npm paket Chart.js, oko 1 MB) i `D:\dsa-temp\zip-review\` (oko 1 GB raspakovanih arhiva).
+- Privremeni fajlovi van projekta, koji se mogu obrisati uz odobrenje: `D:\dsa-temp\phase1-browser\` (privremena baza za browser proveru Faza 1 i 2), `D:\dsa-temp\phase3\` (baza za merenje performansi, oko 8 MB), `D:\dsa-temp\phase4\`, `D:\dsa-temp\phase4a\`, `D:\dsa-temp\phase5\` i `D:\dsa-temp\phase5a\` (privremene baze za browser proveru Faza 4, 4A, 5 i 5A; Faza 5 sadrži i sintetički SBOM od 2001 komponente, oko 0,3 MB), `D:\dsa-temp\redesign\` (kopija baze iz Faze 5A i prazna baza za proveru redizajna i Faze 6), `D:\dsa-temp\phase65\` (kopija rezervne baze za browser proveru Faze 6.5), `D:\dsa-temp\chartjs-dl\` (preuzeti npm paket Chart.js, oko 1 MB) i `D:\dsa-temp\zip-review\` (oko 1 GB raspakovanih arhiva).
 
 ## Uputstvo za sledeću sesiju
 
-1. Pročitati `CLAUDE.md` (u repozitorijumu `Claude.md`) i ovaj fajl.
-2. Proveriti Git stanje (`git status`, `git log`); izmene Faza 1–6 i redizajna možda još nisu commit-ovane.
+1. Pročitati `CLAUDE.md` i ovaj fajl.
+2. Proveriti Git stanje (`git status`, `git log`); očekivano: čist radni folder, `main` usklađen sa `origin/main`.
 3. Pokrenuti `dotnet tool restore` i `dotnet ef --version` (očekivano 8.0.34).
-4. Pokrenuti `dotnet build` i `dotnet test DependencySecurityAnalyzer.sln` (očekivano 0 upozorenja i 553/553, net8.0).
+4. Pokrenuti `dotnet build` i `dotnet test DependencySecurityAnalyzer.sln` (očekivano 0 upozorenja i 552/552, net8.0).
 5. Sačekati odobrenje za **Fazu 7** (opciono: Grype i MCP alati). Ne uvoditi novu biblioteku za grafikone; Chart.js je jedina. Nove grafikone praviti tako da brojeve računa server (`RiskOverview`), a JS samo crta; boje uzimati iz tokena u `site.css`; uz svaki grafikon dati tabelu sa istim podacima.

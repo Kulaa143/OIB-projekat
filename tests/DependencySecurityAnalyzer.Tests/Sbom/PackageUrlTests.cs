@@ -1,6 +1,6 @@
 using DependencySecurityAnalyzer.Web.Services.Sbom;
 
-namespace DependencySecurityAnalyzer.Tests.Osv;
+namespace DependencySecurityAnalyzer.Tests.Sbom;
 
 public class PackageUrlTests
 {

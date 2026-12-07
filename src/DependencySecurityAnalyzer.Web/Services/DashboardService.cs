@@ -16,28 +16,8 @@ public class DashboardService : IDashboardService
         _db = db;
     }
 
-    public async Task<DashboardSummary> GetSummaryAsync(int recentCount = 5, CancellationToken cancellationToken = default)
+    public async Task<DashboardSummary> GetSummaryAsync(CancellationToken cancellationToken = default)
     {
-        if (recentCount < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(recentCount), "Value must not be negative.");
-        }
-
-        var recent = await _db.AnalysisRuns
-            .AsNoTracking()
-            .OrderByDescending(r => r.StartedAt)
-            .Take(recentCount)
-            .Select(r => new RecentAnalysisItem
-            {
-                AnalysisRunId = r.Id,
-                ProjectName = r.Project!.Name,
-                SbomFileName = r.SbomFileName,
-                Status = r.Status,
-                StartedAt = r.StartedAt,
-                ComponentCount = r.Components.Count(c => !c.IsRoot) // the application itself is not a dependency
-            })
-            .ToListAsync(cancellationToken);
-
         return new DashboardSummary
         {
             ProjectCount = await _db.Projects.CountAsync(cancellationToken),
@@ -46,8 +26,7 @@ public class DashboardService : IDashboardService
             VulnerabilityCount = await _db.Vulnerabilities.CountAsync(cancellationToken),
             FindingCount = await _db.Findings.CountAsync(cancellationToken),
             UnverifiedFindingCount = await _db.Findings
-                .CountAsync(f => f.VerificationStatus == VerificationStatus.Unverified, cancellationToken),
-            RecentAnalyses = recent
+                .CountAsync(f => f.VerificationStatus == VerificationStatus.Unverified, cancellationToken)
         };
     }
 }

@@ -6,6 +6,25 @@
 dotnet test
 ```
 
+## Pregled testova (stanje posle Faze 6.5, 2026-12-07)
+
+Ukupno **552 testa**, svi prolaze. Folderi u `tests/DependencySecurityAnalyzer.Tests/` prate slojeve aplikacije:
+
+| Folder | Testova | Test klase | Šta pokrivaju |
+|---|---|---|---|
+| `Data/` | 8 | `AppDbContextTests` | šema baze, jedinstveni indeksi, kaskadno brisanje, zaštita OSV zapisa |
+| `Sbom/` | 133 | `CycloneDxParserTests`, `CycloneDxParserDependencyTests`, `SbomFileValidatorTests`, `SbomImportServiceTests`, `EcosystemResolverTests`, `PackageUrlTests`, `SyftCycloneDxCompatibilityTests`, `LargeSbomImportTests` | uvoz i provera SBOM-a, neispravni dokumenti, PURL, ekosistemi, Syft, veliki SBOM |
+| `Graph/` | 71 | `DependencyGraphAnalyzerTests`, `DependencyGraphPersistenceTests`, `NodeVulnerabilityStateTests`, `ComponentVulnerabilitySummaryTests` | dubina, direktne i tranzitivne zavisnosti, ciklusi, putanje, boja čvora, sažetak po komponenti |
+| `Osv/` | 94 | `OsvClientTests`, `OsvPackageQueryBuilderTests`, `OsvVulnerabilityMapperTests`, `VulnerabilityScanServiceTests` | OSV.dev upiti, greške i istek vremena API-ja (lažni odgovori, bez mreže), upis nalaza |
+| `Risk/` | 70 | `CvssCalculatorTests`, `RiskScoringServiceTests` | CVSS iz vektora, nedostajući CVSS, faktori izloženosti, kategorije |
+| `Vulnerabilities/` | 36 | `VulnerabilityGroupingTests`, `VulnerabilityReportServiceTests`, `FindingVerificationServiceTests` | grupisanje po CVE-u, filteri, detalji, ručna verifikacija |
+| `Reports/` | 59 | `DashboardServiceTests`, `RiskOverviewTests`, `RecommendationServiceTests`, `AnalysisHistoryServiceTests` | kontrolna tabla, grafikoni, preporuke, istorija analiza |
+| `Ui/` | 81 | `DesignTokenContrastTests`, `PaginationTests` | WCAG kontrast boja iz `site.css`, straničenje |
+
+Pomoćne klase u korenu test projekta: `TestDatabase` (pravi SQLite u memoriji), `SampleFiles` (čitanje primera iz `Samples/`) i `TestClock` (test sat; servis dobija vreme od njega, pa testovi ne moraju da čekaju). U `Vulnerabilities/VulnerabilityTestData.cs` su zajednički test podaci za izveštaj, verifikaciju i sažetak po komponenti.
+
+Odeljci ispod su hronološki zapis po danima i fazama. Imena fajlova u njima su ona iz vremena kada su testovi nastali; promene rasporeda iz Faze 6.5 opisane su na kraju dokumenta.
+
 ## Pristup
 
 - Framework: **xUnit**.
@@ -29,14 +48,14 @@ dotnet test
 | `DeletingVulnerability_UsedByFinding_IsBlocked` | ranjivost koja se koristi ne može se obrisati |
 | `ManualVerification_DoesNotChangeVulnerabilityRecord` | ručna verifikacija menja `Finding`, ali ne i OSV zapis |
 
-### `Services/DashboardServiceTests.cs`
+### `Services/DashboardServiceTests.cs` (od Faze 6.5: `Reports/DashboardServiceTests.cs`)
 
 | Test | Šta proverava |
 |---|---|
 | `EmptyDatabase_ReturnsZeros` | prazna baza daje nule (nema lažne statistike) |
-| `Counts_MatchDatabase_AndRootIsNotCountedAsComponent` | brojevi odgovaraju bazi; koren (sama aplikacija) se ne broji kao zavisnost, ni u karticama ni u tabeli poslednjih analiza |
-| `RecentAnalyses_AreNewestFirst_AndLimited` | poslednje analize su sortirane od najnovije i ograničene na zadati broj |
-| `NegativeRecentCount_Throws` | neispravan ulaz se odbija |
+| `Counts_MatchDatabase_AndRootIsNotCountedAsComponent` | brojevi odgovaraju bazi; koren (sama aplikacija) se ne broji kao zavisnost |
+
+Testovi `RecentAnalyses_AreNewestFirst_AndLimited` i `NegativeRecentCount_Throws` uklonjeni su u Fazi 6.5 zajedno sa nekorišćenim svojstvom `RecentAnalyses`. Tabelu poslednjih uvoza na kontrolnoj tabli puni `AnalysisHistoryService`, čiji testovi proveravaju redosled.
 
 ## Testovi za uvoz SBOM-a (Dan 2)
 
@@ -122,7 +141,7 @@ Ukupno **75 novih testova**. Svih 93 postojećih testova je zadržano. Jedna pos
 | Sekcija ne postoji / prazna | `MissingDependenciesSection_IsAcceptedWithWarning`, `NullDependencies_IsTreatedAsMissing`, `EmptyDependenciesArray_IsAPresentButEmptySection` |
 | Nepostojeće reference nisu greška parsera | `UnknownReferences_AreNotAParserError` |
 | Neispravna struktura → odbijanje | `InvalidDependencyStructure_IsRejected` (10 slučajeva: nije niz, stavka nije objekat, nema `ref`, prazan `ref`, `ref` nije string, `dependsOn` nije niz, broj, prazan string, `null`), `InvalidDependenciesSample_IsRejected`, `TooLongReference_IsRejected`, `TooManyDependencyReferences_AreRejected` |
-| Pravilo iz Dana 2 | `Day2Rule_ConflictingBomRefs_StillRejectsTheSbom` |
+| Pravilo iz Dana 2 | `ConflictingBomRefs_AreRejected_EvenWithDependencies` (do Faze 6.5: `Day2Rule_ConflictingBomRefs_StillRejectsTheSbom`) |
 
 ### `Graph/DependencyGraphPersistenceTests.cs` (14 testova, pravi SQLite u memoriji)
 
@@ -159,7 +178,7 @@ Ukupno **75 novih testova**. Svih 93 postojećih testova je zadržano. Jedna pos
 
 **Nijedan test ne kontaktira pravi OSV.dev.** Odgovori su lažni (*mock*): `FakeHttpMessageHandler` zamenjuje mrežu za `OsvClient`, a `FakeOsvClient` zamenjuje klijenta za `VulnerabilityScanService`. Svi identifikatori ranjivosti u testovima su izmišljeni i jasno sintetički (`CVE-2099-…`, `GHSA-test-…`), da ih niko ne bi pomešao sa pravim podacima. Ukupno **106 novih testova** (fajlovi u `tests/DependencySecurityAnalyzer.Tests/Osv/`).
 
-### `Osv/PackageUrlTests.cs` (14 testova)
+### `Osv/PackageUrlTests.cs` (14 testova; od Faze 6.5: `Sbom/PackageUrlTests.cs`)
 Jednostavan PURL, Maven namespace i qualifiers, npm scope kao `%40` i kao `@`, Go namespace sa više segmenata, subpath i velika slova u tipu, scope bez verzije (ne čita se kao verzija), 7 neispravnih vrednosti (bez `pkg:`, bez imena, prazna verzija, neispravan tip…).
 
 ### `Osv/OsvPackageQueryBuilderTests.cs` (23 testa)
@@ -264,7 +283,7 @@ Kontrast je izračunat po WCAG 2.1 formuli. Pragovi su 4.5 : 1 za tekst i 3 : 1 
 
 | Element | Boja pre | Odnos pre | Boja posle | Odnos posle |
 |---|---|---|---|---|
-| Naslovi sekcija u meniju, stavke „uskoro“ (tamna pozadina) | `#64748b` | 3.75 (tekst) ✗ | `#94a3b8` | 6.96 ✓ |
+| Naslovi sekcija u meniju, stavke „uskoro“ (tamna pozadina; stavke „uskoro“ su kasnije uklonjene) | `#64748b` | 3.75 (tekst) ✗ | `#94a3b8` | 6.96 ✓ |
 | Izolovani čvor u grafu, tačka u legendi, ivica kartice | `#94a3b8` | 2.51 (grafika) ✗ | `#64748b` | 4.67 ✓ |
 | Grane grafa | `#cbd5e1` | 1.46 (grafika) ✗ | `#7c8aa0` | 3.43 ✓ |
 | Oznaka izabranog čvora | `#38bdf8` | 2.10 (grafika) ✗ | `#0d6efd` | 4.41 ✓ |
@@ -450,7 +469,7 @@ Ukupno: **403 testa, svi prolaze** (pre Faze 4 ih je bilo 333). Build: 0 upozore
   - normalizacija (mala slova, razmaci, CVE kao OSV ID); neispravni „CVE“ alijasi se ignorišu;
   - grupisanje ne menja zapise;
   - verzije sa ispravkom: samo za isti paket, GIT opsezi se preskaču, redosled bez duplikata, `null` kada ih nema, skraćivanje na cele vrednosti.
-- `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (17):
+- `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (17; od Faze 6.5 podeljeno na `VulnerabilityReportServiceTests` i `FindingVerificationServiceTests`):
   - grupa GHSA + PYSEC zadržava oba zapisa;
   - sortiranje po riziku, a grupa bez skora ide na kraj;
   - različiti uvozi se ne mešaju; isti opis ne spaja grupe;
@@ -484,7 +503,7 @@ Ukupno: **436 testova, svi prolaze** (pre Faze 4A ih je bilo 403). Build: 0 upoz
 
 ### Novi automatski testovi (36)
 
-- `Vulnerabilities/NodeVulnerabilityStateTests.cs` (16, bez baze): pravilo boje čvora.
+- `Vulnerabilities/NodeVulnerabilityStateTests.cs` (16, bez baze; od Faze 6.5: `Graph/NodeVulnerabilityStateTests.cs`): pravilo boje čvora.
   - jedan nalaz → kategorija njegovog rizika (4 slučaja: 9.8, 7.5, 5.3, 2.0);
   - odlučuje najveći **rizik**, a ne CVSS (9.8 na dubini 3 = 6.9 < 7.5 direktno);
   - bez CVSS-a, CVSS v4 ili sa nepoznatom dubinom → `noScore`, nikad `noKnown`;
@@ -492,7 +511,7 @@ Ukupno: **436 testova, svi prolaze** (pre Faze 4A ih je bilo 403). Build: 0 upoz
   - odbačeni nalazi ne boje čvor; samo odbačeni → `rejectedOnly`; potvrđeni se računaju;
   - bez nalaza: `noKnown` samo posle uspešne provere; svih 5 ostalih statusa → `unknown`;
   - koren je uvek `root`.
-- `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (+3, pravi SQLite u memoriji): `GetComponentSummariesAsync` vraća stanje, oba OSV zapisa i najveći rizik po komponenti samo za traženi uvoz; odbačen nalaz ne podiže stanje, ali ostaje u listi; nepostojeći uvoz → prazna lista.
+- `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (+3, pravi SQLite u memoriji; od Faze 6.5: `Graph/ComponentVulnerabilitySummaryTests.cs`): `GetComponentSummariesAsync` vraća stanje, oba OSV zapisa i najveći rizik po komponenti samo za traženi uvoz; odbačen nalaz ne podiže stanje, ali ostaje u listi; nepostojeći uvoz → prazna lista.
 - `Ui/DesignTokenContrastTests.cs` (+17): 8 novih boja stanja ima kontrast od najmanje 3 : 1 na pozadini grafa i na kartici (16 slučajeva), a sve boje stanja su međusobno različite.
 
 Ukupno: **472 testa, svi prolaze** (pre Faze 5 ih je bilo 436). Build: 0 upozorenja, 0 grešaka.
@@ -643,7 +662,7 @@ Ukupno: **543 testa, svi prolaze** (pre redizajna 502). Build: 0 upozorenja, 0 g
 | `TopComponents_IsEmpty_WhenThereAreNoActiveFindings` | prazan grafikon kada nema aktivnih nalaza |
 | `Distributions_CountEveryFindingOnce` | zbir svakog grafikona = broj aktivnih nalaza |
 
-### Filter po tačnoj komponenti (dopuna Faze 6), `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (4, pravi SQLite u memoriji)
+### Filter po tačnoj komponenti (dopuna Faze 6), `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (4, pravi SQLite u memoriji; od Faze 6.5: `VulnerabilityReportServiceTests`)
 
 | Test | Šta dokazuje |
 |---|---|
@@ -667,3 +686,23 @@ Napomena: prvi pokušaj testa sa CVE-om `CVE-2024-1` nije prošao, jer to nije i
 - Najnoviji uvoz (#3) ima neuspelu OSV proveru, pa grafikoni pokazuju uvoz #1, a zaglavlje to jasno kaže.
 - Konzola browsera: bez poruka i grešaka.
 - Korisnička baza nije menjana (MD5 tri fajla isti pre i posle); `.claude/launch.json` je vraćen u originalno stanje.
+
+## Faza 6.5: sređivanje testova (2026-12-07)
+
+Logika postojećih testova nije menjana; promenjeni su raspored, imena fajlova i način dobijanja vremena.
+
+- **Premešteni fajlovi** (namespace prati folder):
+  - `Osv/PackageUrlTests.cs` → `Sbom/` (testira `Services/Sbom/PackageUrl`);
+  - `Services/DashboardServiceTests.cs` → `Reports/` (folder `Services/` u testovima više ne postoji);
+  - `Vulnerabilities/NodeVulnerabilityStateTests.cs` → `Graph/` (klasa je u `Models/Graph/`).
+- **Podeljen** `Vulnerabilities/VulnerabilityReportAndVerificationTests.cs` (24 testa, 3 teme):
+  - `Vulnerabilities/VulnerabilityReportServiceTests.cs` (13): lista, grupisanje, filteri, filter po komponenti, detalji;
+  - `Vulnerabilities/FindingVerificationServiceTests.cs` (8): ručna verifikacija;
+  - `Graph/ComponentVulnerabilitySummaryTests.cs` (3): sažetak po komponenti za stranicu Graf zavisnosti;
+  - zajednički podaci (`SeedAsync`, `CreateReport`, `ComponentIdOf`, CVSS vektori) su u `Vulnerabilities/VulnerabilityTestData.cs`, umesto da se kopiraju tri puta.
+- **Preimenovan test:** `Day2Rule_ConflictingBomRefs_StillRejectsTheSbom` → `ConflictingBomRefs_AreRejected_EvenWithDependencies` (ime opisuje pravilo, a ne dan rada).
+- **Uklonjena 2 testa** za uklonjeno nekorišćeno svojstvo `DashboardSummary.RecentAnalyses`: `RecentAnalyses_AreNewestFirst_AndLimited` i `NegativeRecentCount_Throws`.
+- **`TimeProvider` umesto `Task.Delay(20)`:** `VulnerabilityScanService` je vreme provere uzimao direktno iz sistemskog sata, pa su testovi čekali 20 ms (8 mesta) da bi druga provera dobila kasnije vreme. Na Windows-u sat ume da se pomera u koracima od oko 15 ms, pa je to bilo blizu granice. Servis sada prima opcioni `TimeProvider` (isti obrazac kao `FindingVerificationService`; u aplikaciji je to sistemski sat), a testovi koriste `TestClock` i pomeraju ga za 1 minut. `TestClock` je zamenio i privatnu klasu `FixedTime` iz testova verifikacije.
+- **Novi test:** `CheckTimestamp_ComesFromTheGivenClock` (`Osv/VulnerabilityScanServiceTests.cs`) proverava da vreme provere i `FirstDetectedAt` dolaze iz zadatog sata.
+
+**Broj testova:** pre Faze 6.5 553; posle 552 (553 − 2 uklonjena + 1 novi). Spisak imena svih testova pre i posle je upoređen: osim navedenih promena, nijedan test nije izgubljen ni dodat.

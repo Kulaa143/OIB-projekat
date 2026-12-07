@@ -1,6 +1,6 @@
 # Primeri SBOM fajlova (SAMPLE DATA)
 
-Ovi fajlovi su **demo podaci** za ručno testiranje i za automatske testove. Ne sadrže tajne ni lične podatke. Imena paketa su prava (npr. `lodash`), ali **fajlovi ne sadrže nikakve podatke o ranjivostima**; ranjivosti će se proveravati preko OSV.dev servisa od Dana 4.
+Ovi fajlovi su **demo podaci** za ručno testiranje i za automatske testove. Ne sadrže tajne ni lične podatke. Imena paketa su prava (npr. `lodash`), ali **fajlovi ne sadrže nikakve podatke o ranjivostima**; ranjivosti se proveravaju preko OSV.dev servisa (od Dana 4), tek kada korisnik pokrene proveru.
 
 | Fajl | Namena | Očekivani rezultat uvoza |
 |---|---|---|

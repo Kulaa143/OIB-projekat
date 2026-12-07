@@ -136,6 +136,8 @@ Faktori se podešavaju u sekciji `RiskScoring` u `appsettings.json` (vrednost mo
 dotnet test
 ```
 
+Pregled testova po folderima i šta koji deo pokriva nalazi se na početku dokumenta [Testiranje](Documentation/Testiranje.md).
+
 ## Struktura
 
 ```

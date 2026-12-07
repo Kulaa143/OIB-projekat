@@ -1,0 +1,6 @@
+Chart.js 4.6.3 (MIT license, see LICENSE.md)
+Source:    https://registry.npmjs.org/chart.js/-/chart.js-4.6.3.tgz
+Integrity: sha512-KbF9XJ3USE/eqhh5yNJh5fNIu/yDtVabYaNk2SueG86wpmN4XPAp+EAiOsTMQWdvnhUEDfvqd3RJuM37cWEKXg==
+Verified:  2026-12-07 (SHA-512 of the downloaded package matched the npm registry value)
+Files:     package/dist/chart.umd.min.js -> dist/chart.umd.min.js (222 343 bytes, unmodified), package/LICENSE.md -> LICENSE.md
+Served locally from wwwroot; no CDN is used.

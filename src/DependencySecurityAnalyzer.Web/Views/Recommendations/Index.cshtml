@@ -1,0 +1,225 @@
+@model RecommendationsViewModel
+@using System.Globalization
+@using DependencySecurityAnalyzer.Web.Services.Vulnerabilities
+@{
+    ViewData["Title"] = "Preporuke";
+    ViewData["Subtitle"] = "Šta uraditi za svaku ranjivu komponentu, poređano po procenjenom riziku. OSV podatak je odvojen od predloga.";
+    var run = Model.SelectedRun;
+    var f = Model.Filter;
+    var paging = Model.Paging;
+
+    Dictionary<string, string> RouteFor(int page)
+    {
+        var values = new Dictionary<string, string> { ["runId"] = run!.Id.ToString(CultureInfo.InvariantCulture), ["page"] = page.ToString(CultureInfo.InvariantCulture) };
+        if (f.Fix != RecommendationFixFilter.All) values["fix"] = f.Fix.ToString();
+        return values;
+    }
+
+    string Score(double? value) => value is double v ? v.ToString("0.0", CultureInfo.InvariantCulture) : "—";
+}
+
+@if (run is null)
+{
+    <div class="panel empty-state">
+        <p class="empty-state-title">Još nema uvoza.</p>
+        <p class="mb-3 small">Otpremite CycloneDX SBOM i pokrenite proveru na OSV.dev da biste dobili preporuke.</p>
+        <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi SBOM</a>
+    </div>
+    return;
+}
+
+<form method="get" asp-action="Index" class="filter-bar mb-3" id="recommendationFilterForm">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-lg-7">
+            <label for="runId" class="form-label">Uvoz</label>
+            <select id="runId" name="runId" class="form-select form-select-sm">
+                @foreach (var option in Model.Runs)
+                {
+                    <option value="@option.Id" selected="@(option.Id == run.Id)">
+                        #@option.Id &middot; @option.ProjectName &middot; @(option.SbomFileName ?? "—") &middot; @option.ImportedAt.ToString("yyyy-MM-dd HH:mm") UTC
+                    </option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-6 col-lg-3">
+            <label for="fix" class="form-label">Verzija sa ispravkom</label>
+            <select id="fix" name="fix" class="form-select form-select-sm">
+                <option value="All" selected="@(f.Fix == RecommendationFixFilter.All)">Sve komponente</option>
+                <option value="WithOsvFix" selected="@(f.Fix == RecommendationFixFilter.WithOsvFix)">OSV navodi ispravku</option>
+                <option value="WithoutOsvFix" selected="@(f.Fix == RecommendationFixFilter.WithoutOsvFix)">OSV ne navodi ispravku</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-6 col-lg-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Primeni</button>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-runId="@run.Id">Poništi</a>
+        </div>
+    </div>
+</form>
+
+<div class="alert alert-info small" role="note">
+    <strong>Dve vrste preporuka.</strong>
+    <span class="badge text-bg-success">OSV podatak</span> znači da verziju sa ispravkom navodi izvorni OSV zapis.
+    <span class="badge text-bg-light border">Heuristički predlog</span> je savet izveden iz grafa zavisnosti ili iz nedostajućih podataka i nije potvrđen izvorom.
+    Aplikacija ne izmišlja verzije i ne tvrdi da je ažuriranje bezbedno. Prioritet je <em>procenjeni</em> rizik (CVSS × faktor izloženosti), a ne dokaz da se ranjivi kod izvršava.
+</div>
+
+@if (Model.ScanCompletedAt is null)
+{
+    <div class="alert alert-warning small" role="status">
+        Za ovaj uvoz još nije pokrenuta provera na OSV.dev, pa preporuka nema.
+        <a asp-controller="Sbom" asp-action="Details" asp-route-id="@run.Id">Detalji uvoza i provera</a>
+    </div>
+}
+else if (Model.FailedComponents + Model.IncompleteComponents + Model.NotCheckedComponents > 0)
+{
+    <div class="alert alert-warning small" role="status">
+        <strong>Lista može biti nepotpuna.</strong>
+        Provera nije dala potpun odgovor za neke komponente:
+        neuspešno @Model.FailedComponents, nepotpuno @Model.IncompleteComponents, nije provereno @Model.NotCheckedComponents.
+        Za njih preporuke mogu nedostajati; ponovite OSV proveru na stranici
+        <a asp-controller="Sbom" asp-action="Details" asp-route-id="@run.Id">Detalji uvoza</a>.
+    </div>
+}
+
+@if (!Model.HasDependencyData)
+{
+    <div class="alert alert-warning small" role="status">
+        Ovaj SBOM nema sekciju <code>dependencies</code>, pa su dubina i izloženost nepoznate, a skor rizika se ne računa.
+    </div>
+}
+
+@if (Model.ScanCompletedAt is not null && Model.TotalComponents == 0)
+{
+    <div class="panel empty-state">
+        Nijedna komponenta nema aktivan nalaz@(Model.RejectedOnlyComponents > 0 ? $" ({Model.RejectedOnlyComponents} komponenti ima samo ručno odbačene nalaze)" : "").
+        To ne mora da znači da ranjivosti nema: proverite statuse komponenti.
+    </div>
+    return;
+}
+
+@if (Model.TotalComponents > 0)
+{
+    <p class="small text-muted mb-2" aria-live="polite">
+        Prikazano: <strong>@Model.FilteredComponents</strong> od @Model.TotalComponents komponenti sa aktivnim nalazima, sortirano po najvećem riziku.
+        @if (Model.RejectedOnlyComponents > 0)
+        {
+            <span>@Model.RejectedOnlyComponents komponenti ima samo ručno odbačene nalaze i nije prikazano.</span>
+        }
+        @if (paging.TotalPages > 1)
+        {
+            <span>Komponente @paging.FirstItem–@paging.LastItem.</span>
+        }
+    </p>
+}
+
+@if (Model.TotalComponents > 0 && Model.Items.Count == 0)
+{
+    <div class="panel empty-state">Nijedna komponenta ne odgovara izabranom filteru.</div>
+}
+
+@{ var rank = paging.Skip; }
+@foreach (var item in Model.Items)
+{
+    rank++;
+    <article class="panel mb-3 recommendation" id="component-@item.ComponentId">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <div class="min-w-0">
+                <h2 class="panel-title mb-1 value-break">
+                    <span class="text-muted tabular">#@rank</span> @item.Name <span class="text-muted @(item.Version is null ? "" : "mono")">@(item.Version ?? "(verzija nepoznata)")</span>
+                </h2>
+                <div class="small text-muted value-break">
+                    @if (item.Purl is not null)
+                    {
+                        <code>@item.Purl</code>
+                    }
+                    · Dubina: @(item.Depth is int d ? d.ToString(CultureInfo.InvariantCulture) : "nepoznata")
+                    @if (item.ShortestPath.Count > 0)
+                    {
+                        <span>· Putanja: @string.Join(" → ", item.ShortestPath)</span>
+                    }
+                </div>
+            </div>
+            <div class="text-end small">
+                @if (item.MaxRisk is double risk)
+                {
+                    <span class="badge @DisplayText.BadgeClass(item.MaxCategory!.Value)">Rizik @Score(risk) – @DisplayText.For(item.MaxCategory!.Value)</span>
+                }
+                else
+                {
+                    <span class="badge text-bg-light border">Rizik: nije izračunat</span>
+                }
+                <div class="text-muted mt-1 tabular">Najveći CVSS: @Score(item.MaxCvss) · Nalaza: @item.Findings.Count</div>
+            </div>
+        </div>
+
+        <h3 class="panel-title mt-3 mb-2">Preporuke</h3>
+        <ol class="small mb-3 ps-3">
+            @foreach (var action in item.Actions)
+            {
+                <li class="mb-2">
+                    @if (action.Source == RecommendationSource.Osv)
+                    {
+                        <span class="badge text-bg-success">OSV podatak</span>
+                    }
+                    else
+                    {
+                        <span class="badge text-bg-light border">Heuristički predlog</span>
+                    }
+                    <strong>@action.Title</strong>
+                    <div class="text-muted">@action.Text</div>
+                </li>
+            }
+        </ol>
+
+        <h3 class="panel-title mb-2">Nalazi</h3>
+        <ul class="list-unstyled small mb-0">
+            @foreach (var row in item.Findings)
+            {
+                var cves = VulnerabilityGrouping.CveIds(row.Vulnerability);
+                <li class="vuln-finding">
+                    <a asp-controller="Vulnerabilities" asp-action="Details" asp-route-id="@row.Vulnerability.Id" asp-route-runId="@run.Id" class="mono">@row.Vulnerability.OsvId</a>
+                    @if (cves.Count > 0)
+                    {
+                        <span class="text-muted mono">(@string.Join(", ", cves))</span>
+                    }
+                    · @(row.Risk.RiskScore is double r ? $"rizik {Score(r)}" : "rizik nije izračunat")
+                    · CVSS @Score(row.Risk.Cvss.Score)
+                    · @if (!string.IsNullOrWhiteSpace(row.Finding.FixedVersion))
+                    {
+                        <span>Ispravka prema OSV-u: <strong class="value-break mono">@row.Finding.FixedVersion</strong></span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">OSV ne navodi verziju sa ispravkom</span>
+                    }
+                    <span class="badge @DisplayText.BadgeClass(row.Finding.VerificationStatus)">@DisplayText.For(row.Finding.VerificationStatus)</span>
+                    @if (!row.ConfirmedByLatestCheck)
+                    {
+                        <span class="badge text-bg-secondary" title="Pronađeno ranijom proverom; poslednja provera ga nije potvrdila">ranije pronađeno</span>
+                    }
+                </li>
+            }
+        </ul>
+        @if (item.RejectedCount > 0)
+        {
+            <p class="small text-muted mt-2 mb-0">Ručno odbačenih nalaza na ovoj komponenti: @item.RejectedCount (nisu uključeni u preporuke).</p>
+        }
+    </article>
+}
+
+@if (paging.TotalPages > 1)
+{
+    <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Stranice liste preporuka">
+        @if (paging.HasPrevious)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(1)">Prva</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(paging.Page - 1)" rel="prev">Prethodna</a>
+        }
+        <span class="small" aria-current="page">Stranica <strong>@paging.Page</strong> od @paging.TotalPages</span>
+        @if (paging.HasNext)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(paging.Page + 1)" rel="next">Sledeća</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(paging.TotalPages)">Poslednja</a>
+        }
+    </nav>
+}

@@ -1,12 +1,127 @@
-/* ===== Dependency Security Analyzer - base layout ===== */
+/* ===== Dependency Security Analyzer - design system and base layout =====
+
+   Visual redesign ("Technical / Professional", teal accent).
+   All colours are defined once, as design tokens (CSS custom properties) in the first :root block.
+   Every text colour is checked against its background for WCAG 2.1 AA contrast:
+     - normal text:                       at least 4.5 : 1
+     - graphical objects (graph nodes,
+       edges, focus outlines, borders that
+       carry meaning):                    at least 3   : 1
+   The pairs are verified automatically by tests/.../Ui/DesignTokenContrastTests.cs
+   (the test reads only the FIRST :root block, so keep every colour token in it).
+   If you change a token, run the tests.
+
+   Colour roles:
+     - teal (--app-primary / --app-accent): actions, active navigation, focus, selection. Never severity.
+     - severity (--risk-*, --sev-*): Critical dark red, High orange-red, Medium amber, Low green,
+       unknown / no score neutral grey.
+     - neutrals: everything else. */
 
 :root {
-  --app-sidebar-width: 240px;
-  --app-sidebar-bg: #0f172a;
-  --app-sidebar-text: #cbd5e1;
-  --app-sidebar-muted: #64748b;
-  --app-accent: #38bdf8;
-  --app-bg: #f1f5f9;
+  /* Layout */
+  --app-sidebar-width: 232px;
+  --app-radius: 0.5rem;
+  --app-radius-sm: 0.375rem;
+
+  /* Type */
+  --app-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --app-font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace;
+
+  /* Surfaces */
+  --app-bg: #f3f5f7;               /* page background */
+  --app-surface: #ffffff;          /* cards, panels, top bar */
+  --app-surface-2: #f8fafb;        /* table headers, toolbars */
+  --app-border: #dfe4ea;           /* decorative borders only */
+  --app-border-strong: #c3ccd6;    /* control borders */
+
+  /* Text on light surfaces */
+  --app-text: #16202b;             /* 15.1 : 1 on --app-bg */
+  --app-text-secondary: #4a5868;   /*  7.3 : 1 on white    */
+  --app-text-muted: #5d6b7a;       /*  5.5 : 1 on white (labels, footer) */
+
+  /* Primary accent (teal) on light surfaces: buttons, links, selection */
+  --app-primary: #0b7d74;          /*  5.0 : 1 with white text */
+  --app-primary-hover: #096860;
+  --app-primary-ink: #0a5f58;      /* teal text on the soft tint, 6.6 : 1 */
+  --app-primary-soft: #e2f3f1;     /* selected rows, active filters */
+
+  /* Sidebar (dark) */
+  --app-sidebar-bg: #0f1a24;
+  --app-sidebar-text: #c5d0da;     /* 11.2 : 1 */
+  --app-sidebar-muted: #8d9cac;    /*  6.3 : 1 */
+  --app-accent: #3fd1c2;           /*  9.3 : 1 on the sidebar (teal for dark surfaces) */
+
+  /* Focus outline (keyboard navigation) */
+  --app-focus-light: #0b7d74;      /* 5.0 : 1 on white */
+  --app-focus-dark: #3fd1c2;       /* 9.3 : 1 on the sidebar */
+
+  /* Dependency graph: component positions (also read by components-graph.js) */
+  --app-graph-bg: #fbfcfd;
+  --pos-root: #16202b;
+  --pos-direct: #1e3a8a;           /* 10.1 : 1 on the graph background */
+  --pos-transitive: #3b82f6;       /*  3.6 : 1 */
+  --pos-unreachable: #854d0e;      /*  6.9 : 1 */
+  --pos-isolated: #64748b;         /*  4.6 : 1 */
+  --graph-edge: #7c8aa0;           /*  3.4 : 1 */
+  --graph-edge-cyclic: #dc2626;    /*  4.7 : 1 */
+  --graph-label: #334155;          /* 10.2 : 1 */
+  /* Node colours on the Dependency Graph page (risk and vulnerability state). */
+  --risk-critical: #991b1b;        /*  8.1 : 1 on the graph background */
+  --risk-high: #c2410c;            /*  5.0 : 1 */
+  --risk-medium: #b45309;          /*  4.9 : 1 (amber) */
+  --risk-low: #4d7c0f;             /*  4.9 : 1 (green) */
+  --risk-none: #a1a9b3;            /* CVSS 0.0 (decorative fill only, the number is always printed) */
+  --risk-noscore: #3f3f46;         /* 10.1 : 1 (vulnerable, CVSS not available: neutral, filled) */
+  --vuln-none: #15803d;            /*  4.9 : 1 (checked, no known vulnerabilities: drawn as an outline) */
+  --vuln-unknown: #64748b;         /*  4.6 : 1 (not checked / failed / incomplete: diamond) */
+  --vuln-rejected: #475569;        /*  7.4 : 1 (dashed border of a node whose findings were all rejected) */
+  --graph-selected: #0b7d74;       /*  4.9 : 1 (teal = selection) */
+
+  /* Tinted badges: text on its own soft background (all at least 6 : 1) */
+  --sev-critical-fg: #8f1d1d;
+  --sev-critical-bg: #fde8e8;
+  --sev-high-fg: #9a3412;
+  --sev-high-bg: #fdeee3;
+  --sev-medium-fg: #854d0e;
+  --sev-medium-bg: #fdf3dc;
+  --sev-low-fg: #3f6212;
+  --sev-low-bg: #ecf5e2;
+  --tone-neutral-fg: #3e4a56;
+  --tone-neutral-bg: #eef1f4;
+  --tone-ok-fg: #166534;
+  --tone-ok-bg: #e7f5ec;
+  --tone-warn-fg: #92400e;
+  --tone-warn-bg: #fdf3dc;
+  --tone-danger-fg: #991b1b;
+  --tone-danger-bg: #fdecec;
+  --tone-dark-fg: #ffffff;
+  --tone-dark-bg: #2b3743;
+}
+
+/* Bootstrap 5.3 reads these variables; pointing them at the tokens restyles every Bootstrap
+   component (links, text-muted, borders, focus ring) without touching the views. */
+:root,
+[data-bs-theme=light] {
+  --bs-body-font-family: var(--app-font-sans);
+  --bs-font-monospace: var(--app-font-mono);
+  --bs-body-color: var(--app-text);
+  --bs-body-color-rgb: 22, 32, 43;
+  --bs-body-bg: var(--app-bg);
+  --bs-secondary-color: var(--app-text-muted);
+  --bs-emphasis-color: var(--app-text);
+  --bs-border-color: var(--app-border);
+  --bs-border-radius: var(--app-radius-sm);
+  --bs-border-radius-sm: 0.3rem;
+  --bs-border-radius-lg: var(--app-radius);
+  --bs-primary: #0b7d74;
+  --bs-primary-rgb: 11, 125, 116;
+  --bs-link-color: var(--app-primary);
+  --bs-link-color-rgb: 11, 125, 116;
+  --bs-link-hover-color: var(--app-primary-hover);
+  --bs-link-hover-color-rgb: 9, 104, 96;
+  --bs-focus-ring-color: rgba(11, 125, 116, 0.25);
+  --bs-code-color: var(--app-text);
+  --bs-heading-color: var(--app-text);
 }
 
 html {
@@ -15,12 +130,168 @@ html {
 
 body {
   background: var(--app-bg);
-  color: #0f172a;
+  color: var(--app-text);
+  font-family: var(--app-font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.h5, h5 { font-size: 1.0625rem; }
+.h6, h6 { font-size: 0.9375rem; }
+
+::selection {
+  background: rgba(11, 125, 116, 0.18);
+}
+
+/* Thin, quiet scrollbars inside panels and tables (page scrollbar keeps the OS default). */
+.app-content * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-border-strong) transparent;
+}
+
+/* Numbers line up in tables and metrics. */
+.table,
+.stat-value,
+.metric-value,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Identifiers only: PURL, CVE, OSV ID, versions, bom-refs. Never decorative. */
+code,
+kbd,
+samp,
+.mono {
+  font-family: var(--app-font-mono);
+  font-size: 0.86em;
+}
+
+code {
+  color: var(--app-text);
+  background: var(--tone-neutral-bg);
+  padding: 0.05rem 0.3rem;
+  border-radius: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+a code {
+  color: inherit;
 }
 
 .app-shell {
   display: flex;
   min-height: 100vh;
+}
+
+/* ----- Accessibility helpers ----- */
+
+/* "Skip to content" link: invisible until it receives keyboard focus. */
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2000;
+  padding: 0.5rem 0.9rem;
+  background: var(--app-surface);
+  color: var(--app-text);
+  border: 2px solid var(--app-focus-light);
+  border-radius: var(--app-radius-sm);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* Visible keyboard focus everywhere (mouse clicks do not show it, thanks to :focus-visible). */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible,
+.btn:focus-visible,
+.form-check-input:focus-visible {
+  outline: 2px solid var(--app-focus-light);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.app-sidebar a:focus-visible {
+  outline-color: var(--app-focus-dark);
+}
+
+.app-content:focus {
+  outline: none; /* target of the skip link; it is not interactive itself */
+}
+
+/* Long values without spaces (Syft digests, PURLs, bom-refs, long versions) wrap inside their
+   card instead of running past its edge on narrow screens. Only used where such values appear. */
+.panel dd,
+.value-break {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+/* In tables: short values (e.g. "4.17.20") never break, long ones wrap at a sensible width. */
+td.value-break {
+  min-width: 7rem;
+  max-width: 18rem;
+}
+
+/* CVSS / risk / exposure lines under each finding. They wrap (the finding line above does not),
+   so long explanations stay inside the table cell on mobile. */
+.risk-line {
+  white-space: normal;
+  margin: 0.15rem 0 0.5rem 0.75rem;
+  max-width: 32rem;
+  color: var(--app-text-secondary);
+}
+
+/* Vulnerabilities and Vulnerability Details pages. */
+.min-w-0 {
+  min-width: 0;
+}
+
+.vuln-finding {
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--app-border);
+}
+
+.vuln-finding:first-child {
+  border-top: 0;
+}
+
+/* The OSV record the user opened: a full teal frame with a soft tint (selection = teal). */
+.vuln-record-selected {
+  background: var(--app-primary-soft);
+  box-shadow: inset 0 0 0 1px rgba(11, 125, 116, 0.45);
+  border-radius: var(--app-radius-sm);
+  padding: 0.5rem 0.65rem;
+}
+
+.vuln-dl dt {
+  font-weight: 600;
+  font-size: 0.8125rem;
+  color: var(--app-text-secondary);
+  margin-top: 0.5rem;
+}
+
+.vuln-dl dd {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* ----- Sidebar ----- */
@@ -30,18 +301,18 @@ body {
   flex-shrink: 0;
   background: var(--app-sidebar-bg);
   color: var(--app-sidebar-text);
-  padding: 1.25rem 0.75rem;
+  padding: 1rem 0.75rem;
 }
 
 .app-brand {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0 0.5rem 1.25rem;
+  padding: 0.25rem 0.5rem 1.25rem;
   color: #fff;
   text-decoration: none;
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 .app-brand:hover {
@@ -52,26 +323,35 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: 0.5rem;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--app-radius-sm);
   background: var(--app-accent);
   color: var(--app-sidebar-bg);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .app-brand-text {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
+}
+
+.app-nav {
+  gap: 1px;
 }
 
 .app-nav .nav-link {
+  position: relative;
   color: var(--app-sidebar-text);
-  border-radius: 0.4rem;
-  padding: 0.45rem 0.75rem;
+  border-radius: var(--app-radius-sm);
+  padding: 0.45rem 0.65rem;
   display: flex;
-  justify-content: space-between;
+  gap: 0.6rem;
   align-items: center;
+  font-size: 0.9rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .app-nav .nav-link:hover {
@@ -80,7 +360,7 @@ body {
 }
 
 .app-nav .nav-link.active {
-  background: rgba(56, 189, 248, 0.15);
+  background: rgba(63, 209, 194, 0.12);
   color: var(--app-accent);
   font-weight: 600;
 }
@@ -89,13 +369,28 @@ body {
   color: var(--app-sidebar-muted);
 }
 
+.nav-icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.app-nav .nav-link.active .nav-icon {
+  opacity: 1;
+}
+
 .app-nav-section {
   list-style: none;
-  margin: 1rem 0 0.25rem;
-  padding: 0 0.75rem;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  margin: 1.1rem 0 0.3rem;
+  padding: 0 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
   color: var(--app-sidebar-muted);
 }
 
@@ -119,15 +414,33 @@ body {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 1rem 1.5rem;
-  background: #fff;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 0.85rem 1.5rem;
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.app-topbar-titles {
+  min-width: 0;
+  flex: 1;
 }
 
 .app-page-title {
   font-size: 1.25rem;
   font-weight: 600;
+  line-height: 1.3;
   margin: 0;
+}
+
+.app-page-subtitle {
+  margin: 0.1rem 0 0;
+  font-size: 0.875rem;
+  color: var(--app-text-muted);
+}
+
+.app-topbar-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
 }
 
 .app-content {
@@ -138,39 +451,570 @@ body {
 .app-footer {
   padding: 0.75rem 1.5rem;
   font-size: 0.8rem;
-  color: #64748b;
-  border-top: 1px solid #e2e8f0;
-  background: #fff;
+  color: var(--app-text-muted);
+  border-top: 1px solid var(--app-border);
+  background: var(--app-surface);
 }
 
-/* ----- Dashboard cards ----- */
+/* ----- Cards and panels (shared look) ----- */
+
+.stat-card,
+.panel {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
 
 .stat-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.6rem;
-  padding: 1rem 1.25rem;
+  padding: 0.85rem 1rem;
   height: 100%;
 }
 
+.panel {
+  padding: 1.25rem;
+}
+
+/* Panel heading row: title on the left, a quiet note or action on the right. */
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.panel-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.panel-note {
+  font-size: 0.8125rem;
+  color: var(--app-text-muted);
+}
+
 .stat-label {
-  font-size: 0.8rem;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--app-text-muted);
 }
 
 .stat-value {
-  font-size: 1.9rem;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 1.625rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
-.panel {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.6rem;
-  padding: 1.25rem;
+/* A small coloured square in front of a stat label (replaces the old coloured left border). */
+.stat-swatch {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 0.15rem;
+  margin-right: 0.4rem;
+  vertical-align: 0.02rem;
+}
+
+/* ----- Buttons: primary (teal), secondary (outlined), ghost, danger ----- */
+
+.btn {
+  --bs-btn-font-weight: 500;
+  --bs-btn-border-radius: var(--app-radius-sm);
+  --bs-btn-focus-box-shadow: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-sm {
+  --bs-btn-padding-y: 0.3rem;
+  --bs-btn-padding-x: 0.65rem;
+  --bs-btn-font-size: 0.8125rem;
+  --bs-btn-border-radius: 0.3rem;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--app-primary);
+  --bs-btn-border-color: var(--app-primary);
+  --bs-btn-hover-bg: var(--app-primary-hover);
+  --bs-btn-hover-border-color: var(--app-primary-hover);
+  --bs-btn-active-bg: var(--app-primary-ink);
+  --bs-btn-active-border-color: var(--app-primary-ink);
+  --bs-btn-disabled-bg: var(--app-primary);
+  --bs-btn-disabled-border-color: var(--app-primary);
+  --bs-btn-color: #fff;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-color: #fff;
+}
+
+/* Secondary: the existing views use btn-outline-secondary for every non-primary action. */
+.btn-outline-secondary,
+.btn-secondary {
+  --bs-btn-color: var(--app-text);
+  --bs-btn-bg: var(--app-surface);
+  --bs-btn-border-color: var(--app-border-strong);
+  --bs-btn-hover-color: var(--app-text);
+  --bs-btn-hover-bg: var(--app-bg);
+  --bs-btn-hover-border-color: #a9b5c2;
+  --bs-btn-active-color: var(--app-text);
+  --bs-btn-active-bg: #e8ecf0;
+  --bs-btn-active-border-color: #a9b5c2;
+  --bs-btn-disabled-color: var(--app-text-muted);
+  --bs-btn-disabled-bg: var(--app-surface);
+  --bs-btn-disabled-border-color: var(--app-border);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--app-primary-ink);
+  --bs-btn-border-color: var(--app-primary);
+  --bs-btn-hover-color: var(--app-primary-ink);
+  --bs-btn-hover-bg: var(--app-primary-soft);
+  --bs-btn-hover-border-color: var(--app-primary);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--app-primary);
+  --bs-btn-active-border-color: var(--app-primary);
+}
+
+/* Ghost: low-emphasis actions inside tables and toolbars. */
+.btn-ghost {
+  --bs-btn-color: var(--app-text-secondary);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--app-text);
+  --bs-btn-hover-bg: var(--tone-neutral-bg);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: var(--app-text);
+  --bs-btn-active-bg: #e3e8ed;
+  --bs-btn-active-border-color: transparent;
+}
+
+.btn-danger {
+  --bs-btn-bg: var(--tone-danger-fg);
+  --bs-btn-border-color: var(--tone-danger-fg);
+  --bs-btn-hover-bg: #7f1d1d;
+  --bs-btn-hover-border-color: #7f1d1d;
+  --bs-btn-active-bg: #7f1d1d;
+  --bs-btn-active-border-color: #7f1d1d;
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--tone-danger-fg);
+  --bs-btn-border-color: #e3a5a5;
+  --bs-btn-hover-color: var(--tone-danger-fg);
+  --bs-btn-hover-bg: var(--tone-danger-bg);
+  --bs-btn-hover-border-color: var(--tone-danger-fg);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--tone-danger-fg);
+  --bs-btn-active-border-color: var(--tone-danger-fg);
+}
+
+.btn-icon {
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.35rem;
+  vertical-align: -0.15rem;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ----- Forms and filters ----- */
+
+.form-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--app-text-secondary);
+  margin-bottom: 0.3rem;
+}
+
+.form-control,
+.form-select {
+  border-color: var(--app-border-strong);
+  border-radius: var(--app-radius-sm);
+  color: var(--app-text);
+}
+
+.form-control::placeholder {
+  color: #7a8796;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--app-primary);
+  box-shadow: 0 0 0 3px rgba(11, 125, 116, 0.18);
+}
+
+.form-check-input {
+  border-color: #8f9cab;
+}
+
+.form-check-input:checked {
+  background-color: var(--app-primary);
+  border-color: var(--app-primary);
+}
+
+.form-check-input:focus {
+  border-color: var(--app-primary);
+  box-shadow: 0 0 0 3px rgba(11, 125, 116, 0.18);
+}
+
+.form-text {
+  color: var(--app-text-muted);
+}
+
+/* Filter bar above lists: one quiet surface with controls in a row (wraps on small screens). */
+.filter-bar {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  padding: 0.85rem 1rem;
+}
+
+/* ----- Tables ----- */
+
+.table {
+  --bs-table-color: var(--app-text);
+  --bs-table-border-color: var(--app-border);
+  margin-bottom: 0;
+}
+
+.table > thead > tr > th {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--app-text-secondary);
+  background: var(--app-surface-2);
+  border-bottom: 1px solid var(--app-border);
+  white-space: nowrap;
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+
+.table > tbody > tr:hover > * {
+  --bs-table-bg-state: rgba(22, 32, 43, 0.025);
+}
+
+.table > tbody > tr:last-child > * {
+  border-bottom-color: transparent;
+}
+
+.table-sm > :not(caption) > * > * {
+  padding: 0.45rem 0.6rem;
+}
+
+/* A table directly inside a panel reaches the panel edges, so headers form a clean band. */
+.panel:not(.p-0) > .table-responsive:only-child,
+.panel-flush {
+  margin: -1.25rem;
+}
+
+.panel:has(> .table-responsive:only-child),
+.panel:has(.panel-flush),
+.panel:has(.panel-flush-x) {
+  overflow: hidden;
+}
+
+.panel-flush-x {
+  margin-left: -1.25rem;
+  margin-right: -1.25rem;
+}
+
+.panel-flush-bottom {
+  margin-bottom: -1.25rem;
+}
+
+.panel-flush-x .table > :not(caption) > * > *:first-child,
+.panel-flush .table > :not(caption) > * > *:first-child {
+  padding-left: 1.25rem;
+}
+
+.panel-flush-x .table > :not(caption) > * > *:last-child,
+.panel-flush .table > :not(caption) > * > *:last-child {
+  padding-right: 1.25rem;
+}
+
+/* ----- Badges: tinted, readable, one vocabulary for every status ----- */
+
+.badge {
+  --bs-badge-font-weight: 600;
+  --bs-badge-font-size: 0.75rem;
+  --bs-badge-padding-y: 0.25rem;
+  --bs-badge-padding-x: 0.5rem;
+  --bs-badge-border-radius: 0.3rem;
+  letter-spacing: 0.005em;
+}
+
+.tone-critical { color: var(--sev-critical-fg) !important; background: var(--sev-critical-bg) !important; }
+.tone-high { color: var(--sev-high-fg) !important; background: var(--sev-high-bg) !important; }
+.tone-medium { color: var(--sev-medium-fg) !important; background: var(--sev-medium-bg) !important; }
+.tone-low { color: var(--sev-low-fg) !important; background: var(--sev-low-bg) !important; }
+.tone-neutral { color: var(--tone-neutral-fg) !important; background: var(--tone-neutral-bg) !important; }
+.tone-ok { color: var(--tone-ok-fg) !important; background: var(--tone-ok-bg) !important; }
+.tone-warn { color: var(--tone-warn-fg) !important; background: var(--tone-warn-bg) !important; }
+.tone-danger { color: var(--tone-danger-fg) !important; background: var(--tone-danger-bg) !important; }
+.tone-dark { color: var(--tone-dark-fg) !important; background: var(--tone-dark-bg) !important; }
+.tone-info { color: var(--app-primary-ink) !important; background: var(--app-primary-soft) !important; }
+.tone-outline {
+  color: var(--app-text-secondary) !important;
+  background: var(--app-surface) !important;
+  box-shadow: inset 0 0 0 1px var(--app-border-strong);
+}
+
+/* Severity badges carry a small square of the severity colour, so the meaning does not
+   depend on the tint alone. */
+.tone-critical::before,
+.tone-high::before,
+.tone-medium::before,
+.tone-low::before {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 0.1rem;
+  margin-right: 0.35rem;
+  vertical-align: 0.05rem;
+  background: currentColor;
+}
+
+/* Bootstrap badge colours that are still used directly in views map onto the same tones. */
+.badge.text-bg-success { color: var(--tone-ok-fg) !important; background-color: var(--tone-ok-bg) !important; }
+.badge.text-bg-danger { color: var(--tone-danger-fg) !important; background-color: var(--tone-danger-bg) !important; }
+.badge.text-bg-warning { color: var(--tone-warn-fg) !important; background-color: var(--tone-warn-bg) !important; }
+.badge.text-bg-info { color: var(--app-primary-ink) !important; background-color: var(--app-primary-soft) !important; }
+.badge.text-bg-secondary { color: var(--tone-neutral-fg) !important; background-color: var(--tone-neutral-bg) !important; }
+.badge.text-bg-dark { color: var(--tone-dark-fg) !important; background-color: var(--tone-dark-bg) !important; }
+.badge.text-bg-light {
+  color: var(--app-text-secondary) !important;
+  background-color: var(--app-surface) !important;
+  box-shadow: inset 0 0 0 1px var(--app-border-strong);
+}
+
+.badge.text-bg-light.border {
+  border: 0 !important;
+}
+
+/* ----- Alerts and states: info, success, warning, danger ----- */
+
+.alert {
+  --bs-alert-padding-y: 0.7rem;
+  --bs-alert-padding-x: 0.9rem;
+  --bs-alert-border-radius: var(--app-radius-sm);
+  font-size: 0.9rem;
+}
+
+.alert-info {
+  --bs-alert-color: var(--app-primary-ink);
+  --bs-alert-bg: #eef8f7;
+  --bs-alert-border-color: #bfe3df;
+  --bs-alert-link-color: var(--app-primary-ink);
+}
+
+.alert-success {
+  --bs-alert-color: var(--tone-ok-fg);
+  --bs-alert-bg: #eef8f2;
+  --bs-alert-border-color: #bfe3cc;
+  --bs-alert-link-color: var(--tone-ok-fg);
+}
+
+.alert-warning {
+  --bs-alert-color: #7c3a0a;
+  --bs-alert-bg: #fdf6e7;
+  --bs-alert-border-color: #f1d9a6;
+  --bs-alert-link-color: #7c3a0a;
+}
+
+.alert-danger {
+  --bs-alert-color: var(--tone-danger-fg);
+  --bs-alert-bg: #fdf1f1;
+  --bs-alert-border-color: #f0c4c4;
+  --bs-alert-link-color: var(--tone-danger-fg);
+}
+
+/* Empty state: says what is missing and what to do next. */
+.empty-state {
+  text-align: center;
+  padding: 2rem 1rem;
+  color: var(--app-text-secondary);
+}
+
+.empty-state-title {
+  font-weight: 600;
+  color: var(--app-text);
+  margin-bottom: 0.25rem;
+}
+
+.empty-state p {
+  max-width: 34rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Loading placeholder (graph and other async parts). */
+.skeleton {
+  display: block;
+  height: 0.75rem;
+  border-radius: 0.25rem;
+  background: linear-gradient(90deg, #eceff3 25%, #f5f7f9 50%, #eceff3 75%) 0 0 / 200% 100%;
+  animation: skeleton 1.2s ease-in-out infinite;
+}
+
+@keyframes skeleton {
+  to { background-position: -200% 0; }
+}
+
+/* ----- Pagination ----- */
+
+.pagination {
+  --bs-pagination-color: var(--app-text);
+  --bs-pagination-hover-color: var(--app-text);
+  --bs-pagination-hover-bg: var(--app-bg);
+  --bs-pagination-border-color: var(--app-border-strong);
+  --bs-pagination-hover-border-color: var(--app-border-strong);
+  --bs-pagination-focus-box-shadow: none;
+  --bs-pagination-active-bg: var(--app-primary);
+  --bs-pagination-active-border-color: var(--app-primary);
+  --bs-pagination-disabled-color: var(--app-text-muted);
+}
+
+/* ----- Dashboard ----- */
+
+/* Metric strip: one surface split into equal cells, instead of many separate cards. */
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
+
+.metric {
+  padding: 0.9rem 1.1rem;
+  min-width: 0;
+}
+
+.metric + .metric {
+  border-left: 1px solid var(--app-border);
+}
+
+.metric-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+
+.metric-value {
+  font-size: 1.625rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.metric-sub {
+  font-size: 0.8125rem;
+  color: var(--app-text-secondary);
+}
+
+/* ----- Dashboard charts (Chart.js) -----
+   Every chart has an HTML legend with the numbers and a <details> table with the same data,
+   so the canvas is never the only carrier of a value. */
+.chart-figure {
+  margin: 0;
+}
+
+.chart-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.chart-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.chart-note {
+  font-size: 0.8125rem;
+  color: var(--app-text-muted);
+}
+
+.chart-box {
+  position: relative; /* Chart.js sizes the canvas to this box */
+  width: 100%;
+  min-width: 0;
+}
+
+.chart-data > summary {
+  font-size: 0.8125rem;
+  color: var(--app-primary);
+  cursor: pointer;
+}
+
+.chart-data caption {
+  caption-side: top;
+  padding-top: 0;
+  color: var(--app-text-muted);
+}
+
+.legend-dot.legend-square {
+  border-radius: 0.15rem;
+}
+
+/* Unknown value (risk not calculated): hollow gray, never a severity colour. */
+.legend-dot.legend-square.is-unknown {
+  background: rgba(100, 116, 139, 0.25);
+  box-shadow: inset 0 0 0 1.5px var(--vuln-unknown);
+}
+
+.dist-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--app-text-secondary);
+}
+
+.dist-legend strong {
+  color: var(--app-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.fill-critical { background: var(--risk-critical); }
+.fill-high { background: var(--risk-high); }
+.fill-medium { background: var(--risk-medium); }
+.fill-low { background: var(--risk-low); }
+.fill-none { background: var(--risk-none); }
+.fill-noscore { background: var(--vuln-unknown); }
+
+/* Depth x severity matrix. Cell shade grows with the count; the number is always printed. */
+.matrix th,
+.matrix td {
+  text-align: center;
+}
+
+.matrix th:first-child,
+.matrix td:first-child {
+  text-align: left;
+}
+
+.matrix-cell {
+  display: inline-block;
+  min-width: 2.25rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.25rem;
+  font-weight: 600;
+}
+
+.matrix-cell.is-zero {
+  color: #9aa5b1;
+  font-weight: 400;
 }
 
 /* ----- Responsive: sidebar becomes a toggleable panel on small screens ----- */
@@ -182,56 +1026,138 @@ body {
     z-index: 1040;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
+    overflow-y: auto;
   }
 
   .app-sidebar.open {
     transform: translateX(0);
+    box-shadow: 0 0 0 100vmax rgba(15, 26, 36, 0.35);
   }
 
   .app-content {
     padding: 1rem;
   }
+
+  .app-topbar {
+    padding: 0.7rem 1rem;
+  }
+
+  .metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric:nth-child(3) {
+    border-left: 0;
+  }
+
+  .metric:nth-child(n + 3) {
+    border-top: 1px solid var(--app-border);
+  }
 }
 
-/* ----- Components page: dependency graph (Day 3) ----- */
+@media (max-width: 575.98px) {
+  .app-page-subtitle {
+    display: none;
+  }
 
-.stat-card.stat-direct { border-left: 4px solid #0284c7; }
-.stat-card.stat-transitive { border-left: 4px solid #7c3aed; }
-.stat-card.stat-unreachable { border-left: 4px solid #d97706; }
-.stat-card.stat-isolated { border-left: 4px solid #94a3b8; }
-.stat-card.stat-cycle { border-left: 4px solid #dc2626; }
+  .app-topbar-actions .btn-label {
+    display: none;
+  }
+
+  .app-topbar-actions .btn-icon {
+    margin-right: 0;
+  }
+
+  .panel {
+    padding: 1rem;
+  }
+
+  .panel:not(.p-0) > .table-responsive:only-child,
+  .panel-flush {
+    margin: -1rem;
+  }
+
+  .panel-flush-x {
+    margin-left: -1rem;
+    margin-right: -1rem;
+  }
+
+  .panel-flush-bottom {
+    margin-bottom: -1rem;
+  }
+
+  .panel-flush-x .table > :not(caption) > * > *:first-child,
+  .panel-flush .table > :not(caption) > * > *:first-child {
+    padding-left: 1rem;
+  }
+
+  .panel-flush-x .table > :not(caption) > * > *:last-child,
+  .panel-flush .table > :not(caption) > * > *:last-child {
+    padding-right: 1rem;
+  }
+
+  .metric {
+    padding: 0.75rem 0.85rem;
+  }
+
+  .metric-value,
+  .stat-value {
+    font-size: 1.375rem;
+  }
+}
+
+/* ----- Components page and Dependency Graph page ----- */
 
 .graph-panel {
   position: relative;
   overflow: hidden;
 }
 
+.graph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem;
+  background: var(--app-surface-2);
+  border-bottom: 1px solid var(--app-border);
+  font-size: 0.875rem;
+}
+
 .dependency-graph {
-  height: 560px;
+  height: 600px;
   width: 100%;
   background:
-    radial-gradient(circle, #e2e8f0 1px, transparent 1px) 0 0 / 22px 22px,
-    #fbfdff;
+    radial-gradient(circle, #e3e8ee 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--app-graph-bg);
 }
 
 .graph-status {
   position: absolute;
   inset: 0 0 auto 0;
   z-index: 2;
-  padding: 0.75rem 1rem;
+  padding: 0.6rem 1rem;
   font-size: 0.875rem;
-  color: #475569;
-  background: rgba(255, 255, 255, 0.92);
-  border-bottom: 1px solid #e2e8f0;
+  color: var(--app-text-secondary);
+  background: rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid var(--app-border);
 }
 
 .graph-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1rem;
+  align-items: center;
+  gap: 0.35rem 1.1rem;
   padding: 0.6rem 1rem;
-  border-top: 1px solid #e2e8f0;
-  color: #475569;
+  border-top: 1px solid var(--app-border);
+  background: var(--app-surface-2);
+  color: var(--app-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.graph-legend-title {
+  font-weight: 600;
+  color: var(--app-text);
 }
 
 .legend-dot {
@@ -246,19 +1172,225 @@ body {
 .legend-line {
   display: inline-block;
   width: 1.4rem;
-  border-top: 2px dashed #dc2626;
+  border-top: 2px dashed var(--graph-edge-cyclic);
   margin-right: 0.35rem;
   vertical-align: 0.2rem;
 }
 
-.pos-root { background: #0f172a; border-radius: 0.15rem; }
-.pos-direct { background: #0284c7; }
-.pos-transitive { background: #7c3aed; }
-.pos-unreachable { background: #d97706; }
-.pos-isolated { background: #94a3b8; }
+.legend-line.legend-path {
+  border-top: 3px solid var(--graph-selected);
+}
+
+.legend-ring {
+  background: var(--app-surface);
+  box-shadow: inset 0 0 0 3px var(--graph-selected);
+}
+
+.pos-root { background: var(--pos-root); border-radius: 0.15rem; }
+.pos-direct { background: var(--pos-direct); }
+.pos-transitive { background: var(--pos-transitive); }
+.pos-unreachable { background: var(--pos-unreachable); }
+.pos-isolated { background: var(--pos-isolated); }
+
+/* Legend of the Dependency Graph page (same shapes as the graph nodes). */
+.state-critical { background: var(--risk-critical); }
+.state-high { background: var(--risk-high); }
+.state-medium { background: var(--risk-medium); }
+.state-low { background: var(--risk-low); }
+.state-noscore { background: var(--risk-noscore); }
+.state-noknown { background: var(--app-surface); box-shadow: inset 0 0 0 2px var(--vuln-none); }
+.state-unknown { background: var(--vuln-unknown); border-radius: 0.1rem; transform: rotate(45deg) scale(0.85); }
+.state-rejected { background: var(--app-surface); border: 2px dashed var(--vuln-rejected); }
+.state-root { background: var(--pos-root); border-radius: 0.15rem; }
+
+/* Details panel next to the graph. */
+.graph-details dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--app-text-muted);
+  margin-top: 0.6rem;
+}
+
+.graph-details dd {
+  margin-bottom: 0;
+}
+
+.graph-path {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  font-size: 0.8125rem;
+}
+
+.graph-path li {
+  position: relative;
+  padding: 0.15rem 0 0.15rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.graph-path li::before {
+  content: "";
+  position: absolute;
+  left: 0.2rem;
+  top: 0.55rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  border: 2px solid var(--graph-selected);
+  background: var(--app-surface);
+}
+
+.graph-path li:last-child::before {
+  background: var(--graph-selected);
+}
+
+.graph-search-results {
+  max-height: 12rem;
+  overflow-y: auto;
+}
 
 .component-row { cursor: pointer; }
 
+.component-row:focus-visible {
+  outline-offset: -2px; /* keep the outline inside the scrollable table */
+}
+
+.component-row.table-active > *,
+.component-row[aria-selected="true"] > * {
+  --bs-table-bg-state: var(--app-primary-soft);
+}
+
 @media (max-width: 991.98px) {
-  .dependency-graph { height: 420px; }
+  .dependency-graph { height: 440px; }
+}
+
+@media (max-width: 575.98px) {
+  .dependency-graph { height: 380px; }
+}
+
+/* "Istorija analiza" table becomes one card per import on small screens,
+   so the OSV check status is visible without horizontal scrolling. */
+@media (max-width: 767.98px) {
+    .history-table thead {
+        display: none;
+    }
+
+    .history-table tr {
+        display: block;
+        padding: 0.6rem 1rem;
+        border-bottom: 1px solid var(--app-border);
+    }
+
+    .history-table td {
+        display: block;
+        border: 0;
+        padding: 0.25rem 0 !important;
+        text-align: left !important;
+    }
+
+    .history-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--app-text-muted);
+    }
+}
+
+/* ----- Filter chips (checkbox + label in one outlined pill; teal when active) ----- */
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--app-border-strong);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface);
+  font-size: 0.8125rem;
+  color: var(--app-text-secondary);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-chip .form-check-input {
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.filter-chip .form-check-label {
+  cursor: pointer;
+}
+
+.filter-chip:has(.form-check-input:checked) {
+  border-color: rgba(11, 125, 116, 0.55);
+  background: var(--app-primary-soft);
+  color: var(--app-text);
+}
+
+.filter-chip-focus {
+  width: 100%;
+  min-height: calc(1.5em + 0.5rem + 2px); /* same height as a small form control */
+}
+
+/* Compact statistics line of the graph pages. */
+.graph-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  font-size: 0.8125rem;
+}
+
+.graph-stats dt {
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+
+.graph-stats dd {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend-dotted {
+  background: var(--app-surface);
+  border: 2px dotted var(--pos-isolated);
+}
+
+/* ----- Vulnerability details: OSV data, assessment and manual review kept visibly apart ----- */
+
+.section-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--app-text);
+  margin: 0 0 0.25rem;
+}
+
+.osv-record {
+  border-top: 1px solid var(--app-border);
+  padding-top: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.osv-record.vuln-record-selected {
+  border-top-color: transparent;
+}
+
+/* Manual review: the only part the user changes, on its own quiet surface. */
+.verify-box {
+  background: var(--app-surface-2);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
+  padding: 0.85rem 1rem;
+  height: 100%;
+}
+
+details > summary {
+  cursor: pointer;
+  color: var(--app-primary);
+}
+
+/* Identifiers inside headings stay close to the heading size. */
+h1 .mono, h2 .mono, h3 .mono, .h5.mono, .panel-title .mono {
+  font-size: 0.95em;
 }

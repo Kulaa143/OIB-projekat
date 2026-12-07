@@ -1,0 +1,240 @@
+@model VulnerabilityListViewModel
+@using System.Globalization
+@using DependencySecurityAnalyzer.Web.Services.Risk
+@{
+    ViewData["Title"] = "Ranjivosti";
+    ViewData["Subtitle"] = "OSV zapisi pronađeni za komponente izabranog uvoza, grupisani po CVE identifikatorima.";
+    var run = Model.SelectedRun;
+    var f = Model.Filter;
+    var paging = Model.Paging;
+
+    // Current filter as route values, so the pager keeps the filters.
+    Dictionary<string, string> RouteFor(int page, bool withComponent = true)
+    {
+        var values = new Dictionary<string, string> { ["runId"] = run!.Id.ToString(CultureInfo.InvariantCulture), ["page"] = page.ToString(CultureInfo.InvariantCulture) };
+        if (f.Risk != RiskFilter.All) values["risk"] = f.Risk.ToString();
+        if (f.Verification is not null) values["verification"] = f.Verification.ToString()!;
+        if (f.Exposure is not null) values["exposure"] = f.Exposure.ToString()!;
+        if (f.Detection != DetectionFilter.All) values["detection"] = f.Detection.ToString();
+        if (!string.IsNullOrWhiteSpace(f.Search)) values["search"] = f.Search!;
+        if (withComponent && f.ComponentId is int componentId) values["componentId"] = componentId.ToString(CultureInfo.InvariantCulture);
+        if (f.Sort != VulnerabilitySort.Risk) values["sort"] = f.Sort.ToString();
+        return values;
+    }
+
+    string Score(double? value) => value is double v ? v.ToString("0.0", CultureInfo.InvariantCulture) : "—";
+}
+
+@if (run is null)
+{
+    <div class="panel empty-state">
+        <p class="empty-state-title">Još nema uvoza.</p>
+        <p class="mb-3 small">Otpremite CycloneDX SBOM i pokrenite proveru na OSV.dev da biste videli ranjivosti.</p>
+        <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi SBOM</a>
+    </div>
+    return;
+}
+
+<form method="get" asp-action="Index" class="filter-bar mb-3" id="vulnFilterForm">
+    @if (f.ComponentId is int selectedComponentId)
+    {
+        <input type="hidden" name="componentId" value="@selectedComponentId" />
+    }
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-lg-6">
+            <label for="runId" class="form-label">Uvoz</label>
+            <select id="runId" name="runId" class="form-select form-select-sm">
+                @foreach (var option in Model.Runs)
+                {
+                    <option value="@option.Id" selected="@(option.Id == run.Id)">
+                        #@option.Id &middot; @option.ProjectName &middot; @(option.SbomFileName ?? "—") &middot; @option.ImportedAt.ToString("yyyy-MM-dd HH:mm") UTC
+                    </option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-lg-6">
+            <label for="search" class="form-label">Pretraga (OSV ID, CVE, paket, opis)</label>
+            <input id="search" name="search" type="search" maxlength="100" class="form-control form-control-sm" value="@f.Search" />
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <label for="risk" class="form-label">Rizik</label>
+            <select id="risk" name="risk" class="form-select form-select-sm">
+                <option value="All" selected="@(f.Risk == RiskFilter.All)">Svi</option>
+                <option value="Critical" selected="@(f.Risk == RiskFilter.Critical)">Kritičan</option>
+                <option value="High" selected="@(f.Risk == RiskFilter.High)">Visok</option>
+                <option value="Medium" selected="@(f.Risk == RiskFilter.Medium)">Srednji</option>
+                <option value="Low" selected="@(f.Risk == RiskFilter.Low)">Nizak</option>
+                <option value="NoScore" selected="@(f.Risk == RiskFilter.NoScore)">Nije izračunat</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <label for="verification" class="form-label">Verifikacija</label>
+            <select id="verification" name="verification" class="form-select form-select-sm">
+                <option value="" selected="@(f.Verification is null)">Sve</option>
+                <option value="Unverified" selected="@(f.Verification == VerificationStatus.Unverified)">Neverifikovano</option>
+                <option value="Verified" selected="@(f.Verification == VerificationStatus.Verified)">Potvrđeno</option>
+                <option value="Rejected" selected="@(f.Verification == VerificationStatus.Rejected)">Odbačeno</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <label for="exposure" class="form-label">Izloženost</label>
+            <select id="exposure" name="exposure" class="form-select form-select-sm">
+                <option value="" selected="@(f.Exposure is null)">Sve</option>
+                <option value="Estimated" selected="@(f.Exposure == ExposureStatus.Estimated)">Procenjena</option>
+                <option value="Unknown" selected="@(f.Exposure == ExposureStatus.Unknown)">Nepoznata</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <label for="detection" class="form-label">OSV provera</label>
+            <select id="detection" name="detection" class="form-select form-select-sm">
+                <option value="All" selected="@(f.Detection == DetectionFilter.All)">Svi nalazi</option>
+                <option value="Latest" selected="@(f.Detection == DetectionFilter.Latest)">Potvrđeni poslednjom proverom</option>
+                <option value="Earlier" selected="@(f.Detection == DetectionFilter.Earlier)">Ranije pronađeni</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+            <label for="sort" class="form-label">Sortiranje</label>
+            <select id="sort" name="sort" class="form-select form-select-sm">
+                <option value="Risk" selected="@(f.Sort == VulnerabilitySort.Risk)">Rizik (najveći prvo)</option>
+                <option value="Cvss" selected="@(f.Sort == VulnerabilitySort.Cvss)">CVSS (najveći prvo)</option>
+                <option value="Id" selected="@(f.Sort == VulnerabilitySort.Id)">Identifikator</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Primeni</button>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-runId="@run.Id">Poništi</a>
+        </div>
+    </div>
+</form>
+
+@if (f.ComponentId is not null)
+{
+    <div class="d-flex flex-wrap align-items-center gap-2 small mb-3" role="status">
+        @if (Model.SelectedComponent is { } component)
+        {
+            <span>Prikazani su samo nalazi komponente
+                <strong class="mono value-break">@($"{component.Name} {component.Version}".Trim())</strong>
+                iz ovog uvoza.</span>
+        }
+        else
+        {
+            <span>Izabrana komponenta nema nalaza u ovom uvozu (ili ne pripada ovom uvozu).</span>
+        }
+        <a class="btn btn-ghost btn-sm" asp-action="Index" asp-all-route-data="RouteFor(1, withComponent: false)">Prikaži sve komponente</a>
+    </div>
+}
+
+<div class="alert alert-info small" role="note">
+    <strong>Automatski podaci i ručna verifikacija su odvojeni.</strong>
+    OSV zapisi, CVSS (izračunat iz vektora), <em>procenjena izloženost</em> i rizik računaju se automatski.
+    Procena izloženosti potiče iz deklarisanih zavisnosti u SBOM-u i <strong>ne dokazuje</strong> da se ranjivi kod izvršava.
+    Ručni status (potvrđeno / odbačeno) unosi korisnik i ne menja OSV podatke.
+</div>
+
+@if (!Model.HasDependencyData)
+{
+    <div class="alert alert-warning small" role="status">
+        Ovaj SBOM nema sekciju <code>dependencies</code>, pa je izloženost svih nalaza <em>nepoznata</em> i skor rizika se ne računa.
+    </div>
+}
+
+@if (Model.TotalFindings == 0)
+{
+    <div class="panel empty-state">
+        @if (Model.ScanCompletedAt is null)
+        {
+            <p class="mb-2">Za ovaj uvoz još nije pokrenuta provera na OSV.dev.</p>
+        }
+        else
+        {
+            <p class="mb-2">Poslednja provera (@Model.ScanCompletedAt.Value.ToString("yyyy-MM-dd HH:mm") UTC) nije sačuvala nijedan nalaz.
+                To ne mora da znači da ranjivosti nema: proverite statuse komponenti.</p>
+        }
+        <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Details" asp-route-id="@run.Id">Detalji uvoza i provera</a>
+    </div>
+    return;
+}
+
+<p class="small text-muted mb-2" aria-live="polite">
+    Prikazano: <strong>@Model.FilteredGroups</strong> od @Model.TotalGroups grupa
+    (@Model.TotalRecords OSV zapisa, @Model.TotalFindings nalaza na komponentama).
+    Grupa = OSV zapisi sa istim skupom CVE identifikatora.
+    @if (paging.TotalPages > 1)
+    {
+        <span>Grupe @paging.FirstItem–@paging.LastItem.</span>
+    }
+</p>
+
+@if (Model.Groups.Count == 0)
+{
+    <div class="panel empty-state">Nijedna ranjivost ne odgovara izabranim filterima.</div>
+}
+
+@foreach (var group in Model.Groups)
+{
+    var title = group.CveIds.Count > 0 ? string.Join(", ", group.CveIds) : group.Primary.OsvId;
+    <article class="panel vuln-group mb-2">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <div class="min-w-0">
+                <h2 class="panel-title mb-1 value-break">
+                    <a class="mono" asp-action="Details" asp-route-id="@group.Primary.Id" asp-route-runId="@run.Id">@title</a>
+                </h2>
+                <div class="small text-muted value-break">
+                    OSV zapisi: <span class="mono">@string.Join(", ", group.Records.Select(r => r.OsvId))</span>
+                    @if (group.Records.Count > 1)
+                    {
+                        <span class="badge text-bg-light border" title="Više izvornih zapisa opisuje isti CVE; svaki je sačuvan posebno">@group.Records.Count zapisa, isti CVE</span>
+                    }
+                </div>
+                @if (group.Summary is not null)
+                {
+                    <p class="small mb-1 mt-1">@group.Summary</p>
+                }
+            </div>
+            <div class="text-end small">
+                @if (group.MaxRisk is double risk)
+                {
+                    <span class="badge @DisplayText.BadgeClass(group.MaxCategory!.Value)">Rizik @Score(risk) – @DisplayText.For(group.MaxCategory!.Value)</span>
+                }
+                else
+                {
+                    <span class="badge text-bg-light border">Rizik: nije izračunat</span>
+                }
+                <div class="text-muted mt-1 tabular">Najveći CVSS: @Score(group.MaxCvss)</div>
+            </div>
+        </div>
+        <ul class="list-unstyled small mb-0 mt-2">
+            @foreach (var row in group.Findings)
+            {
+                <li class="vuln-finding">
+                    <span class="fw-semibold">@row.Component.Name</span> <span class="text-muted value-break mono">@(row.Component.Version ?? "")</span>
+                    <span class="text-muted">· <span class="mono">@row.Vulnerability.OsvId</span></span>
+                    · @(row.Risk.RiskScore is double r ? $"rizik {Score(r)}" : "rizik nije izračunat")
+                    · <span class="badge @(row.Risk.Exposure == ExposureStatus.Estimated ? "text-bg-light border" : "text-bg-secondary")">@DisplayText.For(row.Risk.Exposure)</span>
+                    <span class="badge @DisplayText.BadgeClass(row.Finding.VerificationStatus)">@DisplayText.For(row.Finding.VerificationStatus)</span>
+                    @if (!row.ConfirmedByLatestCheck)
+                    {
+                        <span class="badge text-bg-secondary" title="Pronađeno ranijom proverom; poslednja provera ga nije potvrdila">ranije pronađeno</span>
+                    }
+                </li>
+            }
+        </ul>
+    </article>
+}
+
+@if (paging.TotalPages > 1)
+{
+    <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Stranice liste ranjivosti">
+        @if (paging.HasPrevious)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(1)">Prva</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(paging.Page - 1)" rel="prev">Prethodna</a>
+        }
+        <span class="small" aria-current="page">Stranica <strong>@paging.Page</strong> od @paging.TotalPages</span>
+        @if (paging.HasNext)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(paging.Page + 1)" rel="next">Sledeća</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(paging.TotalPages)">Poslednja</a>
+        }
+    </nav>
+}

@@ -1,0 +1,180 @@
+@model AnalysisHistoryViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Istorija analiza";
+    ViewData["Subtitle"] = "Svi uvozi SBOM-a, od najnovijeg, sa stanjem OSV provere. Ništa se ne briše.";
+    var f = Model.Filter;
+    var paging = Model.Paging;
+
+    Dictionary<string, string> RouteFor(int page)
+    {
+        var values = new Dictionary<string, string> { ["page"] = page.ToString(CultureInfo.InvariantCulture) };
+        if (f.ProjectId is int projectId) values["projectId"] = projectId.ToString(CultureInfo.InvariantCulture);
+        return values;
+    }
+}
+
+@if (Model.TotalRuns == 0)
+{
+    <div class="panel empty-state">
+        <p class="empty-state-title">Još nema uvoza.</p>
+        <p class="mb-3 small">Svaki otpremljeni SBOM postaje jedan uvoz u istoriji.</p>
+        <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi SBOM</a>
+    </div>
+    return;
+}
+
+<form method="get" asp-action="Index" class="filter-bar mb-3" id="historyFilterForm">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-8 col-lg-6">
+            <label for="projectId" class="form-label">Projekat</label>
+            <select id="projectId" name="projectId" class="form-select form-select-sm">
+                <option value="" selected="@(f.ProjectId is null)">Svi projekti</option>
+                @foreach (var project in Model.Projects)
+                {
+                    <option value="@project.Id" selected="@(project.Id == f.ProjectId)">@project.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-4 col-lg-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Primeni</button>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Poništi</a>
+        </div>
+    </div>
+</form>
+
+<div class="alert alert-info small" role="note">
+    <strong>Svaki uvoz je zaseban snimak.</strong>
+    Komponente, zavisnosti i nalazi pripadaju uvozu u kome su nastali; stariji uvozi se ne menjaju i ne brišu.
+    „OSV zapisi“ su različiti OSV identifikatori među nalazima (jedan CVE može imati više zapisa).
+    Kod starijih uvoza podaci koji tada nisu postojali prikazani su kao <em>nepoznati</em>, a ne kao nula.
+</div>
+
+<p class="small text-muted mb-2" aria-live="polite">
+    Prikazano: <strong>@paging.TotalItems</strong> od @Model.TotalRuns uvoza, najnoviji prvi.
+    @if (paging.TotalPages > 1)
+    {
+        <span>Uvozi @paging.FirstItem–@paging.LastItem.</span>
+    }
+</p>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="panel empty-state">Izabrani projekat nema uvoza.</div>
+}
+else
+{
+    <div class="panel p-0">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 history-table">
+                <caption class="visually-hidden">Istorija uvoza i OSV provera</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Uvoz</th>
+                        <th scope="col">Projekat i fajl</th>
+                        <th scope="col" class="text-end">Komponente</th>
+                        <th scope="col" class="text-end">Zavisnosti</th>
+                        <th scope="col" class="text-end">OSV zapisi</th>
+                        <th scope="col">Status provere</th>
+                        <th scope="col"><span class="visually-hidden">Akcije</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        var c = row.Checks;
+                        <tr id="run-@row.RunId">
+                            <td class="text-nowrap">
+                                <span class="fw-semibold">#@row.RunId</span>
+                                <div class="small text-muted">@row.ImportedAt.ToString("yyyy-MM-dd HH:mm") UTC</div>
+                                <span class="badge text-bg-light border">@DisplayText.For(row.Status)</span>
+                            </td>
+                            <td class="value-break" data-label="Projekat i fajl">
+                                @row.ProjectName
+                                <div class="small text-muted">@(row.SbomFileName ?? "—")@(row.SbomSpecVersion is null ? "" : $" · CycloneDX {row.SbomSpecVersion}")</div>
+                                @if (row.ErrorMessage is not null)
+                                {
+                                    <div class="small text-danger">@row.ErrorMessage</div>
+                                }
+                            </td>
+                            <td class="text-end" data-label="Komponente">@row.ComponentCount</td>
+                            <td class="text-end" data-label="Zavisnosti">
+                                @if (row.HasDependencyData)
+                                {
+                                    @row.DependencyCount
+                                }
+                                else
+                                {
+                                    <span class="text-muted" title="SBOM nema sekciju dependencies (ili je uvoz napravljen pre Dana 3)">nepoznato</span>
+                                }
+                            </td>
+                            <td class="text-end" data-label="OSV zapisi">
+                                @if (row.ScanState == ScanState.NotScanned)
+                                {
+                                    <span class="text-muted" title="OSV provera nije pokrenuta">—</span>
+                                }
+                                else if (row.OsvRecordCount == 0 && row.ScanState is ScanState.Failed or ScanState.NothingQueryable)
+                                {
+                                    <span class="text-muted" title="Nijedna komponenta nije dobila odgovor od OSV-a, pa broj ranjivosti nije poznat">nepoznato</span>
+                                }
+                                else
+                                {
+                                    @row.OsvRecordCount
+                                    <div class="small text-muted text-nowrap">@row.FindingCount nalaza</div>
+                                    @if (row.ScanState != ScanState.Completed)
+                                    {
+                                        <div class="small text-muted" title="Provera nije dala potpun odgovor za sve komponente">(možda nepotpuno)</div>
+                                    }
+                                }
+                            </td>
+                            <td data-label="Status provere">
+                                <span class="badge text-wrap text-start @DisplayText.BadgeClass(row.ScanState)">@DisplayText.For(row.ScanState)</span>
+                                @if (row.ScanCompletedAt is DateTime scannedAt)
+                                {
+                                    <div class="small text-muted">@scannedAt.ToString("yyyy-MM-dd HH:mm") UTC</div>
+                                }
+                                @if (row.ScanState != ScanState.NotScanned)
+                                {
+                                    <div class="small text-muted">
+                                        odgovor: @c.Answered
+                                        @if (c.Failed > 0) { <span>· neuspešno: @c.Failed</span> }
+                                        @if (c.Incomplete > 0) { <span>· nepotpuno: @c.Incomplete</span> }
+                                        @if (c.NotChecked > 0) { <span>· nije provereno: @c.NotChecked</span> }
+                                        @if (c.NotQueryable > 0) { <span>· bez upita: @c.NotQueryable</span> }
+                                    </div>
+                                }
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap flex-md-column align-items-md-stretch gap-1">
+                                    <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Details" asp-route-id="@row.RunId">Detalji uvoza</a>
+                                    @if (row.ScanState != ScanState.NotScanned)
+                                    {
+                                        <a class="btn btn-outline-secondary btn-sm" asp-controller="Vulnerabilities" asp-action="Index" asp-route-runId="@row.RunId">Ranjivosti</a>
+                                        <a class="btn btn-outline-secondary btn-sm" asp-controller="Recommendations" asp-action="Index" asp-route-runId="@row.RunId">Preporuke</a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (paging.TotalPages > 1)
+{
+    <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Stranice istorije analiza">
+        @if (paging.HasPrevious)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(1)">Prva</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(paging.Page - 1)" rel="prev">Prethodna</a>
+        }
+        <span class="small" aria-current="page">Stranica <strong>@paging.Page</strong> od @paging.TotalPages</span>
+        @if (paging.HasNext)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(paging.Page + 1)" rel="next">Sledeća</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="RouteFor(paging.TotalPages)">Poslednja</a>
+        }
+    </nav>
+}

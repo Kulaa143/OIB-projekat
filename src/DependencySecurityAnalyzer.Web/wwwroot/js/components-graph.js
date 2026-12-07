@@ -11,15 +11,31 @@
 
     // Graphs larger than this are not drawn automatically (the table still works).
     var MAX_AUTO_RENDER_NODES = 1500;
+    // Phase 3: the table shows at most this many rows at a time ("Prikaži još" adds more).
+    // Measured: 10,000 rows = ~90,000 DOM elements and ~1.1 s per layout; 200 rows render instantly.
+    var TABLE_PAGE_SIZE = 200;
+    var tableLimit = TABLE_PAGE_SIZE;
     // Maximum number of nodes placed in one row of a depth level before wrapping.
     var MAX_NODES_PER_ROW = 14;
 
+    // Colours come from the design tokens in site.css; token(), label() and the layout are shared
+    // with the "Graf zavisnosti" page (wwwroot/js/graph-common.js, Phase 5).
+    var token = window.DsaGraph.token;
+    var label = window.DsaGraph.label;
+
     var POSITION_COLOURS = {
-        Root: '#0f172a',
-        Direct: '#0284c7',
-        Transitive: '#7c3aed',
-        Unreachable: '#d97706',
-        Isolated: '#94a3b8'
+        Root: token('--pos-root', '#0f172a'),
+        Direct: token('--pos-direct', '#0284c7'),
+        Transitive: token('--pos-transitive', '#7c3aed'),
+        Unreachable: token('--pos-unreachable', '#d97706'),
+        Isolated: token('--pos-isolated', '#64748b')
+    };
+    var GRAPH_COLOURS = {
+        label: token('--graph-label', '#334155'),
+        edge: token('--graph-edge', '#7c8aa0'),
+        cyclic: token('--graph-edge-cyclic', '#dc2626'),
+        selected: token('--graph-selected', '#0d6efd'),
+        nodeBorder: token('--app-surface', '#ffffff')
     };
 
     // Serbian labels for the position values sent by the server (the values themselves stay in English).
@@ -69,10 +85,6 @@
         statusEl.classList.add('d-none');
     }
 
-    function label(node) {
-        return node.version ? node.name + '@' + node.version : node.name;
-    }
-
     // ----- Loading -----
 
     setStatus('Učitavanje grafa zavisnosti...');
@@ -92,7 +104,6 @@
             data = json;
             indexData();
             fillEcosystemFilter();
-            buildTable();
 
             if (data.nodes.length > MAX_AUTO_RENDER_NODES) {
                 showLargeGraphNotice();
@@ -131,45 +142,10 @@
         statusEl.appendChild(button);
     }
 
-    // ----- Layout: one horizontal level per depth (preset positions, easy to explain) -----
-    // Level = depth (root = 0). Unreachable components go below the deepest level and isolated
-    // components below them. Long levels wrap into several rows.
+    // ----- Layout: shared rule from graph-common.js (one level per depth) -----
 
     function computePositions() {
-        var levels = {};
-        var maxDepth = 0;
-        data.nodes.forEach(function (node) {
-            if (node.depth !== null && node.depth > maxDepth) {
-                maxDepth = node.depth;
-            }
-        });
-
-        data.nodes.forEach(function (node) {
-            var level;
-            if (node.depth !== null) {
-                level = node.depth;
-            } else if (node.position === 'Unreachable') {
-                level = maxDepth + 1;
-            } else {
-                level = maxDepth + 2;
-            }
-            (levels[level] = levels[level] || []).push(node);
-        });
-
-        var positions = {};
-        var y = 0;
-        Object.keys(levels).map(Number).sort(function (a, b) { return a - b; }).forEach(function (level) {
-            var nodes = levels[level].sort(function (a, b) { return label(a).localeCompare(label(b)); });
-            for (var start = 0; start < nodes.length; start += MAX_NODES_PER_ROW) {
-                var row = nodes.slice(start, start + MAX_NODES_PER_ROW);
-                row.forEach(function (node, index) {
-                    positions[node.id] = { x: (index - (row.length - 1) / 2) * 150, y: y };
-                });
-                y += 90;
-            }
-            y += 40; // extra gap between levels
-        });
-        return positions;
+        return window.DsaGraph.computePositions(data.nodes, MAX_NODES_PER_ROW);
     }
 
     function renderGraph() {
@@ -209,34 +185,51 @@
                 {
                     selector: 'node',
                     style: {
-                        'background-color': function (ele) { return POSITION_COLOURS[ele.data('position')] || '#94a3b8'; },
+                        'background-color': function (ele) { return POSITION_COLOURS[ele.data('position')] || POSITION_COLOURS.Isolated; },
                         'label': 'data(label)',
-                        'font-size': 10,
-                        'color': '#334155',
+                        'font-size': 11,
+                        'min-zoomed-font-size': 7, // unreadable labels are hidden when zoomed far out
+                        'color': GRAPH_COLOURS.label,
                         'text-valign': 'bottom',
-                        'text-margin-y': 4,
+                        'text-margin-y': 5,
                         'text-wrap': 'ellipsis',
                         'text-max-width': 130,
+                        'text-background-color': token('--app-graph-bg', '#fbfcfd'),
+                        'text-background-opacity': 0.85,
+                        'text-background-padding': 2,
+                        'text-background-shape': 'round-rectangle',
                         'width': 22,
                         'height': 22,
                         'border-width': 2,
-                        'border-color': '#ffffff'
+                        'border-color': GRAPH_COLOURS.nodeBorder
                     }
                 },
-                { selector: 'node.root', style: { 'shape': 'round-rectangle', 'width': 34, 'height': 34, 'font-weight': 'bold' } },
-                { selector: 'node:selected', style: { 'border-color': '#38bdf8', 'border-width': 4 } },
+                { selector: 'node.root', style: { 'shape': 'round-rectangle', 'width': 38, 'height': 38, 'font-weight': 'bold' } },
+                {
+                    selector: 'node:selected',
+                    style: {
+                        'border-color': GRAPH_COLOURS.selected,
+                        'border-width': 4,
+                        'underlay-color': GRAPH_COLOURS.selected,
+                        'underlay-opacity': 0.18,
+                        'underlay-padding': 7,
+                        'underlay-shape': 'ellipse',
+                        'z-index': 20
+                    }
+                },
                 {
                     selector: 'edge',
                     style: {
-                        'width': 1.5,
-                        'line-color': '#cbd5e1',
-                        'target-arrow-color': '#cbd5e1',
+                        'width': 1.25,
+                        'line-opacity': 0.75,
+                        'line-color': GRAPH_COLOURS.edge,
+                        'target-arrow-color': GRAPH_COLOURS.edge,
                         'target-arrow-shape': 'triangle',
                         'arrow-scale': 0.8,
                         'curve-style': 'bezier'
                     }
                 },
-                { selector: 'edge.cyclic', style: { 'line-color': '#dc2626', 'target-arrow-color': '#dc2626', 'width': 2, 'line-style': 'dashed' } },
+                { selector: 'edge.cyclic', style: { 'line-color': GRAPH_COLOURS.cyclic, 'target-arrow-color': GRAPH_COLOURS.cyclic, 'width': 2, 'line-style': 'dashed' } },
                 { selector: '.faded', style: { 'opacity': 0.15 } },
                 { selector: '.filtered', style: { 'display': 'none' } }
             ]
@@ -309,26 +302,43 @@
         return true;
     }
 
-    function applyFilters() {
+    // resetLimit: true when a filter changed (start again from the first rows),
+    // false when the user only asked for more rows.
+    function applyFilters(resetLimit) {
         if (!data) {
             return;
         }
+        if (resetLimit !== false) {
+            tableLimit = TABLE_PAGE_SIZE;
+        }
 
         var visibleCount = 0;
+        var shownCount = 0;
+        var fragment = document.createDocumentFragment();
         data.nodes.forEach(function (node) {
             var visible = isVisible(node);
-            if (rowsById[node.id]) {
-                rowsById[node.id].classList.toggle('d-none', !visible);
-            }
             if (visible && !node.isRoot) {
                 visibleCount++;
+            }
+            // Only the first tableLimit matching rows are put into the table (the root is always first).
+            if (visible && (node.isRoot || shownCount < tableLimit)) {
+                fragment.appendChild(getRow(node));
+                if (!node.isRoot) {
+                    shownCount++;
+                }
             }
             if (cy) {
                 cy.getElementById('n' + node.id).toggleClass('filtered', !visible);
             }
         });
+        tableBody.replaceChildren(fragment);
 
-        tableCount.textContent = 'Prikazano ' + visibleCount + ' od ' + (data.nodes.length - (data.hasRoot ? 1 : 0)) + ' komponenti';
+        var total = data.nodes.length - (data.hasRoot ? 1 : 0);
+        tableCount.textContent = shownCount < visibleCount
+            ? 'Prikazano prvih ' + shownCount + ' od ' + visibleCount + ' komponenti koje odgovaraju filterima (ukupno ' + total + ')'
+            : 'Prikazano ' + visibleCount + ' od ' + total + ' komponenti';
+        showMoreButton.classList.toggle('d-none', shownCount >= visibleCount);
+        showMoreButton.textContent = 'Prikaži još ' + Math.min(TABLE_PAGE_SIZE, visibleCount - shownCount);
 
         if (selectedId !== null && !isVisible(nodesById[selectedId])) {
             clearSelection();
@@ -338,6 +348,12 @@
     positionChecks.forEach(function (check) { check.addEventListener('change', applyFilters); });
     ecosystemSelect.addEventListener('change', applyFilters);
     maxDepthSelect.addEventListener('change', applyFilters);
+
+    var showMoreButton = document.getElementById('showMoreRows');
+    showMoreButton.addEventListener('click', function () {
+        tableLimit += TABLE_PAGE_SIZE;
+        applyFilters(false);
+    });
 
     document.getElementById('resetFilters').addEventListener('click', function () {
         positionChecks.forEach(function (check) { check.checked = true; });
@@ -363,46 +379,47 @@
         return td;
     }
 
-    function buildTable() {
-        var fragment = document.createDocumentFragment();
-        data.nodes.forEach(function (node) {
-            var row = document.createElement('tr');
-            row.className = 'component-row';
-            row.tabIndex = 0;
+    // Rows are created only when they are first shown, and then reused (cached in rowsById).
+    function getRow(node) {
+        if (rowsById[node.id]) {
+            return rowsById[node.id];
+        }
 
-            var nameCell = cell(node.name, 'text-break');
-            if (node.isRoot) {
-                var badge = document.createElement('span');
-                badge.className = 'badge text-bg-dark ms-1';
-                badge.textContent = 'koren';
-                nameCell.appendChild(badge);
+        var row = document.createElement('tr');
+        row.className = 'component-row';
+        row.tabIndex = 0;
+
+        var nameCell = cell(node.name, 'text-break');
+        if (node.isRoot) {
+            var badge = document.createElement('span');
+            badge.className = 'badge tone-dark ms-1';
+            badge.textContent = 'koren';
+            nameCell.appendChild(badge);
+        }
+        row.appendChild(nameCell);
+        row.appendChild(cell(node.version || '—', 'value-break'));
+        row.appendChild(cell(node.ecosystem || UNKNOWN_ECOSYSTEM, node.ecosystem ? '' : 'text-muted'));
+
+        var positionCell = document.createElement('td');
+        var dot = document.createElement('span');
+        dot.className = 'legend-dot pos-' + node.position.toLowerCase();
+        positionCell.appendChild(dot);
+        positionCell.appendChild(document.createTextNode(POSITION_LABELS[node.position] || node.position));
+        row.appendChild(positionCell);
+
+        row.appendChild(cell(node.depth === null ? '—' : String(node.depth), 'text-end'));
+        row.appendChild(cell(String(node.parentCount), 'text-end'));
+        row.appendChild(cell(String(node.childCount), 'text-end'));
+
+        row.addEventListener('click', function () { selectComponent(node.id, true); });
+        row.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                selectComponent(node.id, true);
             }
-            row.appendChild(nameCell);
-            row.appendChild(cell(node.version || '—'));
-            row.appendChild(cell(node.ecosystem || UNKNOWN_ECOSYSTEM, node.ecosystem ? '' : 'text-muted'));
-
-            var positionCell = document.createElement('td');
-            var dot = document.createElement('span');
-            dot.className = 'legend-dot pos-' + node.position.toLowerCase();
-            positionCell.appendChild(dot);
-            positionCell.appendChild(document.createTextNode(POSITION_LABELS[node.position] || node.position));
-            row.appendChild(positionCell);
-
-            row.appendChild(cell(node.depth === null ? '—' : String(node.depth), 'text-end'));
-            row.appendChild(cell(String(node.parentCount), 'text-end'));
-            row.appendChild(cell(String(node.childCount), 'text-end'));
-
-            row.addEventListener('click', function () { selectComponent(node.id, true); });
-            row.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter') {
-                    selectComponent(node.id, true);
-                }
-            });
-
-            rowsById[node.id] = row;
-            fragment.appendChild(row);
         });
-        tableBody.appendChild(fragment);
+
+        rowsById[node.id] = row;
+        return row;
     }
 
     // ----- Selection and details panel -----

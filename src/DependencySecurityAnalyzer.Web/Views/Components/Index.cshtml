@@ -1,15 +1,18 @@
 @model ComponentsPageViewModel
 @{
     ViewData["Title"] = "Komponente";
+    ViewData["Subtitle"] = "Komponente izabranog uvoza, njihov položaj u grafu zavisnosti i dubina.";
     var graph = Model.Graph;
 }
 
 @if (graph is null)
 {
-    <div class="panel text-center text-muted py-5">
-        <p class="mb-1 fw-semibold">Još nema uvoza.</p>
-        <p class="mb-3 small">Otpremite CycloneDX SBOM da biste videli njegove komponente i graf zavisnosti.</p>
-        <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi SBOM</a>
+    <div class="panel">
+        <div class="empty-state">
+            <p class="empty-state-title">Još nema uvoza.</p>
+            <p class="small mb-3">Otpremite CycloneDX SBOM da biste videli njegove komponente i graf zavisnosti.</p>
+            <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi SBOM</a>
+        </div>
     </div>
     return;
 }
@@ -20,9 +23,10 @@
 
 <div id="componentsPage" data-graph-url="@Url.Action("GraphData", "Components", new { runId = graph.AnalysisRunId })">
 
-    <form method="get" asp-action="Index" class="panel d-flex flex-wrap align-items-end gap-2 mb-3" id="runSelectorForm">
-        <div class="flex-grow-1">
-            <label for="runId" class="form-label small text-muted mb-1">Uvoz</label>
+    <div class="filter-bar mb-3">
+    <form method="get" asp-action="Index" class="d-flex flex-wrap align-items-end gap-2" id="runSelectorForm">
+        <div class="flex-grow-1 min-w-0">
+            <label for="runId" class="form-label">Uvoz</label>
             <select id="runId" name="runId" class="form-select form-select-sm">
                 @foreach (var run in Model.Runs)
                 {
@@ -33,14 +37,24 @@
             </select>
         </div>
         <button type="submit" class="btn btn-outline-secondary btn-sm">Prikaži</button>
-        <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Details" asp-route-id="@graph.AnalysisRunId">Detalji uvoza</a>
+        <a class="btn btn-ghost btn-sm" asp-controller="Sbom" asp-action="Details" asp-route-id="@graph.AnalysisRunId">Detalji uvoza</a>
+        <a class="btn btn-ghost btn-sm" asp-controller="Graph" asp-action="Index" asp-route-runId="@graph.AnalysisRunId">Graf zavisnosti (rizik)</a>
     </form>
-
-    <div class="alert alert-info small" role="note">
-        <strong>Deklarisane zavisnosti, a ne dostupnost ranjivog koda.</strong>
-        Graf i vrednosti dubine potiču iz veza koje su deklarisane u SBOM-u. One pokazuju kako je paket
-        <em>uključen</em> u aplikaciju, a ne da se njegov kod ikada izvršava. Izloženost zasnovana na njima je samo
-        <em>procenjena izloženost</em>.
+    <dl class="graph-stats mt-3 mb-0 pt-3 border-top">
+        <div><dt>Komponente</dt><dd>@stats.TotalComponents</dd></div>
+        <div title="Dubina 1: komponentu direktno deklariše aplikacija"><dt><span class="stat-swatch pos-direct"></span>Direktne</dt><dd>@stats.Direct</dd></div>
+        <div title="Dubina 2 ili više: komponentu deklariše druga zavisnost"><dt><span class="stat-swatch pos-transitive"></span>Tranzitivne</dt><dd>@stats.Transitive</dd></div>
+        <div title="Ima veze, ali nema deklarisane putanje od korenske komponente"><dt><span class="stat-swatch pos-unreachable"></span>Nedostupne</dt><dd>@stats.Unreachable</dd></div>
+        <div title="Nema nijednu deklarisanu vezu"><dt><span class="stat-swatch pos-isolated"></span>Izolovane</dt><dd>@stats.Isolated</dd></div>
+        <div title="Ciklične veze koje je pronašao DFS"><dt>Ciklusi</dt><dd>@stats.Cycles</dd></div>
+        <div><dt>Veze</dt><dd>@stats.Edges</dd></div>
+        <div><dt>Najveća dubina</dt><dd>@stats.MaxDepth</dd></div>
+        <div title="Stavke u sekciji dependencies čiji &quot;ref&quot; ne odgovara nijednoj komponenti"><dt>Nedostajući ref</dt><dd>@stats.MissingRefs</dd></div>
+        <div title="Vrednosti &quot;dependsOn&quot; koje ne odgovaraju nijednoj komponenti"><dt>Nedostajući dependsOn</dt><dd>@stats.MissingDependsOn</dd></div>
+    </dl>
+    <p class="small text-muted mt-2 mb-0">
+        Ignorisane samoreference: @stats.SelfReferences &middot; Uklonjene duplirane veze: @stats.DuplicateDependencies
+    </p>
     </div>
 
     @if (!graph.HasDependencyData)
@@ -60,68 +74,37 @@
         </div>
     }
 
-    <div class="row g-3 mb-3">
-        <div class="col-6 col-md-3">
-            <div class="stat-card"><div class="stat-label">Komponente</div><div class="stat-value">@stats.TotalComponents</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card stat-direct" title="Dubina 1: komponentu direktno deklariše aplikacija"><div class="stat-label">Direktne</div><div class="stat-value">@stats.Direct</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card stat-transitive" title="Dubina 2 ili više: komponentu deklariše druga zavisnost"><div class="stat-label">Tranzitivne</div><div class="stat-value">@stats.Transitive</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card stat-unreachable" title="Ima veze, ali nema deklarisane putanje od korenske komponente"><div class="stat-label">Nedostupne</div><div class="stat-value">@stats.Unreachable</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card stat-isolated" title="Nema nijednu deklarisanu vezu"><div class="stat-label">Izolovane</div><div class="stat-value">@stats.Isolated</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card stat-cycle" title="Ciklične veze koje je pronašao DFS"><div class="stat-label">Ciklusi</div><div class="stat-value">@stats.Cycles</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card" title="Stavke u sekciji dependencies čiji &quot;ref&quot; ne odgovara nijednoj komponenti"><div class="stat-label">Nedostajući ref</div><div class="stat-value">@stats.MissingRefs</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card" title="Vrednosti &quot;dependsOn&quot; koje ne odgovaraju nijednoj komponenti"><div class="stat-label">Nedostajući dependsOn</div><div class="stat-value">@stats.MissingDependsOn</div></div>
-        </div>
-    </div>
-    <p class="small text-muted mb-3">
-        Veze: @stats.Edges &middot; Najveća dubina: @stats.MaxDepth &middot;
-        Ignorisane samoreference: @stats.SelfReferences &middot; Uklonjene duplirane veze: @stats.DuplicateDependencies
-    </p>
-
-    <div class="panel mb-3">
+    <div class="filter-bar mb-3">
         <div class="row g-2 align-items-end" id="graphFilters">
             <div class="col-12 col-lg-5">
-                <span class="form-label small text-muted d-block mb-1">Prikaži</span>
-                <div class="d-flex flex-wrap gap-3">
-                    <div class="form-check form-check-inline m-0">
+                <span class="form-label d-block">Prikaži</span>
+                <div class="d-flex flex-wrap gap-2">
+                    <div class="filter-chip">
                         <input class="form-check-input" type="checkbox" id="filterDirect" value="Direct" checked />
-                        <label class="form-check-label small" for="filterDirect"><span class="legend-dot pos-direct"></span>Direktne</label>
+                        <label class="form-check-label" for="filterDirect"><span class="legend-dot pos-direct"></span>Direktne</label>
                     </div>
-                    <div class="form-check form-check-inline m-0">
+                    <div class="filter-chip">
                         <input class="form-check-input" type="checkbox" id="filterTransitive" value="Transitive" checked />
-                        <label class="form-check-label small" for="filterTransitive"><span class="legend-dot pos-transitive"></span>Tranzitivne</label>
+                        <label class="form-check-label" for="filterTransitive"><span class="legend-dot pos-transitive"></span>Tranzitivne</label>
                     </div>
-                    <div class="form-check form-check-inline m-0">
+                    <div class="filter-chip">
                         <input class="form-check-input" type="checkbox" id="filterUnreachable" value="Unreachable" checked />
-                        <label class="form-check-label small" for="filterUnreachable"><span class="legend-dot pos-unreachable"></span>Nedostupne</label>
+                        <label class="form-check-label" for="filterUnreachable"><span class="legend-dot pos-unreachable"></span>Nedostupne</label>
                     </div>
-                    <div class="form-check form-check-inline m-0">
+                    <div class="filter-chip">
                         <input class="form-check-input" type="checkbox" id="filterIsolated" value="Isolated" checked />
-                        <label class="form-check-label small" for="filterIsolated"><span class="legend-dot pos-isolated"></span>Izolovane</label>
+                        <label class="form-check-label" for="filterIsolated"><span class="legend-dot pos-isolated"></span>Izolovane</label>
                     </div>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
-                <label for="filterEcosystem" class="form-label small text-muted mb-1">Ekosistem</label>
+                <label for="filterEcosystem" class="form-label">Ekosistem</label>
                 <select id="filterEcosystem" class="form-select form-select-sm">
                     <option value="">Svi ekosistemi</option>
                 </select>
             </div>
             <div class="col-6 col-lg-2">
-                <label for="filterMaxDepth" class="form-label small text-muted mb-1">Najveća dubina</label>
+                <label for="filterMaxDepth" class="form-label">Najveća dubina</label>
                 <select id="filterMaxDepth" class="form-select form-select-sm">
                     <option value="">Bilo koja</option>
                     @for (var depth = 1; depth <= stats.MaxDepth; depth++)
@@ -131,8 +114,7 @@
                 </select>
             </div>
             <div class="col-12 col-lg-2 d-flex gap-2">
-                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" id="resetFilters" title="Vrati sve filtere na početne vrednosti">Poništi</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" id="fitGraph" title="Prilagodi prikaz tako da ceo vidljivi graf stane">Uklopi</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-fill" id="resetFilters" title="Vrati sve filtere na početne vrednosti">Poništi filtere</button>
             </div>
         </div>
         <p class="small text-muted mt-2 mb-0">
@@ -144,11 +126,17 @@
     <div class="row g-3 mb-3">
         <div class="col-lg-8">
             <div class="panel p-0 graph-panel">
-                <div id="graphStatus" class="graph-status" role="status">
-                    <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div>Učitavanje grafa zavisnosti...
+                <div class="graph-toolbar">
+                    <span class="text-muted">Boja čvora = položaj u grafu zavisnosti</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" id="fitGraph" title="Prilagodi prikaz tako da ceo vidljivi graf stane">Uklopi</button>
                 </div>
-                <div id="dependencyGraph" class="dependency-graph" aria-label="Graf zavisnosti"></div>
-                <div class="graph-legend small">
+                <div class="position-relative">
+                    <div id="graphStatus" class="graph-status" role="status">
+                        <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div>Učitavanje grafa zavisnosti...
+                    </div>
+                    <div id="dependencyGraph" class="dependency-graph" aria-label="Graf zavisnosti"></div>
+                </div>
+                <div class="graph-legend">
                     <span><span class="legend-dot pos-root"></span>Korenska komponenta</span>
                     <span><span class="legend-dot pos-direct"></span>Direktna (dubina 1)</span>
                     <span><span class="legend-dot pos-transitive"></span>Tranzitivna (dubina 2+)</span>
@@ -157,24 +145,29 @@
                     <span><span class="legend-line"></span>Ciklična veza</span>
                 </div>
             </div>
+            <p class="small text-muted mt-2 mb-0">
+                <strong>Deklarisane zavisnosti, a ne dostupnost ranjivog koda.</strong>
+                Graf i dubina potiču iz veza deklarisanih u SBOM-u: pokazuju kako je paket <em>uključen</em> u aplikaciju,
+                a ne da se njegov kod izvršava. Izloženost zasnovana na njima je samo <em>procenjena izloženost</em>.
+            </p>
         </div>
         <div class="col-lg-4">
-            <aside class="panel h-100" id="componentDetails" aria-live="polite">
-                <h2 class="h6 mb-2">Detalji komponente</h2>
+            <aside class="panel h-100 graph-details" id="componentDetails" aria-live="polite">
+                <h2 class="panel-title mb-2">Detalji komponente</h2>
                 <p class="text-muted small mb-0" id="detailsEmpty">Kliknite na komponentu u grafu ili u tabeli da biste videli njene detalje.</p>
-                <dl class="row small mb-0 d-none" id="detailsList">
-                    <dt class="col-5">Naziv</dt><dd class="col-7 text-break" data-field="name"></dd>
-                    <dt class="col-5">Verzija</dt><dd class="col-7 text-break" data-field="version"></dd>
-                    <dt class="col-5">Tip</dt><dd class="col-7" data-field="type"></dd>
-                    <dt class="col-5">Ekosistem</dt><dd class="col-7" data-field="ecosystem"></dd>
-                    <dt class="col-5">PURL</dt><dd class="col-7 text-break"><code data-field="purl"></code></dd>
-                    <dt class="col-5">bom-ref</dt><dd class="col-7 text-break"><code data-field="bomRef"></code></dd>
-                    <dt class="col-5">Položaj</dt><dd class="col-7" data-field="position"></dd>
-                    <dt class="col-5">Dubina</dt><dd class="col-7" data-field="depth"></dd>
-                    <dt class="col-5">Zahtevaju je</dt><dd class="col-7 text-break" data-field="parents"></dd>
-                    <dt class="col-5">Zavisi od</dt><dd class="col-7 text-break" data-field="children"></dd>
-                    <dt class="col-5">Najkraća deklarisana putanja</dt><dd class="col-7 text-break" data-field="path"></dd>
-                    <dt class="col-5">U ciklusu</dt><dd class="col-7" data-field="cycle"></dd>
+                <dl class="small mb-0 d-none" id="detailsList">
+                    <dt>Naziv</dt><dd class="text-break" data-field="name"></dd>
+                    <dt>Verzija</dt><dd class="text-break mono" data-field="version"></dd>
+                    <dt>Tip</dt><dd data-field="type"></dd>
+                    <dt>Ekosistem</dt><dd data-field="ecosystem"></dd>
+                    <dt>PURL</dt><dd class="text-break"><code data-field="purl"></code></dd>
+                    <dt>bom-ref</dt><dd class="text-break"><code data-field="bomRef"></code></dd>
+                    <dt>Položaj</dt><dd data-field="position"></dd>
+                    <dt>Dubina</dt><dd data-field="depth"></dd>
+                    <dt>Zahtevaju je</dt><dd class="text-break" data-field="parents"></dd>
+                    <dt>Zavisi od</dt><dd class="text-break" data-field="children"></dd>
+                    <dt>Najkraća deklarisana putanja</dt><dd class="text-break" data-field="path"></dd>
+                    <dt>U ciklusu</dt><dd data-field="cycle"></dd>
                 </dl>
             </aside>
         </div>
@@ -187,7 +180,7 @@
             {
                 <div class="col-lg-6">
                     <div class="panel h-100">
-                        <h2 class="h6 mb-2">Ciklusi (@stats.Cycles)</h2>
+                        <h2 class="panel-title mb-2">Ciklusi (@stats.Cycles)</h2>
                         <p class="small text-muted">Po jedan reprezentativni ciklus za svaku cikličnu vezu koju je pronašao DFS (ne sve moguće ciklične putanje).</p>
                         <ul class="small mb-0">
                             @foreach (var cycle in graph.Cycles.Take(20))
@@ -206,7 +199,7 @@
             {
                 <div class="col-lg-6">
                     <div class="panel h-100">
-                        <h2 class="h6 mb-2">Upozorenja pri uvozu (@graph.Warnings.Count)</h2>
+                        <h2 class="panel-title mb-2">Upozorenja pri uvozu (@graph.Warnings.Count)</h2>
                         <ul class="small mb-0">
                             @foreach (var warning in graph.Warnings)
                             {
@@ -220,11 +213,11 @@
     }
 
     <div class="panel">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <h2 class="h6 mb-0">Lista komponenti</h2>
-            <span class="small text-muted" id="tableCount"></span>
+        <div class="panel-head">
+            <h2 class="panel-title">Lista komponenti</h2>
+            <span class="panel-note" id="tableCount"></span>
         </div>
-        <div class="table-responsive">
+        <div class="table-responsive panel-flush-x">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead>
                     <tr>
@@ -240,10 +233,12 @@
                 <tbody id="componentTableBody"></tbody>
             </table>
         </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm mt-2 d-none" id="showMoreRows">Prikaži još</button>
     </div>
 </div>
 
 @section Scripts {
     <script src="~/lib/cytoscape/dist/cytoscape.min.js"></script>
+    <script src="~/js/graph-common.js" asp-append-version="true"></script>
     <script src="~/js/components-graph.js" asp-append-version="true"></script>
 }

@@ -1,90 +1,481 @@
-﻿@model DashboardSummary
+﻿@model DashboardViewModel
 @{
     ViewData["Title"] = "Kontrolna tabla";
+    ViewData["Subtitle"] = "Pregled uvezenih SBOM-ova, OSV nalaza i procenjenog rizika. Svi brojevi su izbrojani iz baze.";
+    var s = Model.Summary;
+    var o = Model.Overview;
+    var latest = Model.RecentRuns.FirstOrDefault();
+
+    string BucketLabel(SeverityBucket b, bool risk = false) => b switch
+    {
+        SeverityBucket.NoScore when risk => "Nije izračunat",
+        SeverityBucket.Critical => "Kritičan",
+        SeverityBucket.High => "Visok",
+        SeverityBucket.Medium => "Srednji",
+        SeverityBucket.Low => "Nizak",
+        SeverityBucket.None => "0.0",
+        _ => "Bez CVSS-a"
+    };
+    // CSS custom property used for the bucket colour (charts read it with getComputedStyle,
+    // legends use the matching .fill-* class). Unknown values are always gray.
+    string BucketToken(SeverityBucket b) => b switch
+    {
+        SeverityBucket.Critical => "--risk-critical",
+        SeverityBucket.High => "--risk-high",
+        SeverityBucket.Medium => "--risk-medium",
+        SeverityBucket.Low => "--risk-low",
+        SeverityBucket.None => "--risk-none",
+        _ => "--vuln-unknown"
+    };
+    string BucketFill(SeverityBucket b) => b switch
+    {
+        SeverityBucket.Critical => "fill-critical",
+        SeverityBucket.High => "fill-high",
+        SeverityBucket.Medium => "fill-medium",
+        SeverityBucket.Low => "fill-low",
+        SeverityBucket.None => "fill-none",
+        _ => "fill-noscore"
+    };
+    string DepthLabel(DepthGroup g) => g switch
+    {
+        DepthGroup.Direct => "Direktne (dubina 1)",
+        DepthGroup.Depth2 => "Tranzitivne, dubina 2",
+        DepthGroup.Depth3Plus => "Tranzitivne, dubina 3+",
+        _ => "Nepoznata dubina"
+    };
+    string ComponentDepth(int? depth) => depth switch
+    {
+        null => "nepoznata",
+        1 => "direktna (1)",
+        _ => $"tranzitivna ({depth})"
+    };
+
+    // Buckets shown: the four categories always, "0.0" only when present. The unknown bucket
+    // ("Nije izračunat" / "Bez CVSS-a") is always shown for risk, so a missing value is never hidden.
+    IReadOnlyList<BucketCount> Shown(IReadOnlyList<BucketCount> d, bool risk) =>
+        d.Where(c => c.Count > 0
+                     || c.Bucket is SeverityBucket.Critical or SeverityBucket.High or SeverityBucket.Medium or SeverityBucket.Low
+                     || (risk && c.Bucket == SeverityBucket.NoScore)).ToList();
+
+    var riskBuckets = o is null ? new List<BucketCount>() : Shown(o.RiskDistribution, risk: true);
+    var cvssBuckets = o is null ? new List<SeverityBucket>()
+        : RiskOverview.Buckets.Where(b => b is not (SeverityBucket.None or SeverityBucket.NoScore)
+                                          || o.CvssDistribution.Any(c => c.Bucket == b && c.Count > 0)).ToList();
+    var depthRows = o is null ? new List<DepthRow>() : o.DepthMatrix.Where(r => r.Group != DepthGroup.Unknown || r.Total > 0).ToList();
+
+    string chartJson = "null";
+    if (o is not null && o.ActiveFindingCount > 0)
+    {
+        // All numbers come from RiskOverview (server side). JavaScript only draws them; it does
+        // not recount findings or recalculate risk. System.Text.Json escapes < > & by default,
+        // so the JSON is safe inside a <script type="application/json"> element.
+        chartJson = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            risk = riskBuckets.Select(c => new
+            {
+                label = BucketLabel(c.Bucket, risk: true),
+                count = c.Count,
+                token = BucketToken(c.Bucket),
+                unknown = c.Bucket == SeverityBucket.NoScore,
+                hint = c.Bucket switch
+                {
+                    SeverityBucket.NoScore => "Rizik nije izračunat: nema CVSS vektora ili je dubina nepoznata.",
+                    SeverityBucket.None => "CVSS 0.0, pa je i procenjeni rizik 0.0.",
+                    _ => "Procenjeni rizik = CVSS × faktor izloženosti."
+                }
+            }),
+            depth = o.HasDepthData ? new
+            {
+                labels = depthRows.Select(r => DepthLabel(r.Group)),
+                series = cvssBuckets.Select(b => new
+                {
+                    label = BucketLabel(b),
+                    token = BucketToken(b),
+                    data = depthRows.Select(r => r.Cells.Single(c => c.Bucket == b).Count)
+                })
+            } : null,
+            top = o.TopComponents.Select(c => new
+            {
+                label = c.Version is null ? c.Name : $"{c.Name} {c.Version}",
+                count = c.VulnerabilityCount,
+                token = BucketToken(c.MaxRisk),
+                unknown = c.MaxRisk == SeverityBucket.NoScore,
+                lines = new[]
+                {
+                    $"Ranjivosti (CVE grupe): {c.VulnerabilityCount}",
+                    $"Nalazi (OSV zapisi): {c.FindingCount}",
+                    $"Najviši procenjeni rizik: {BucketLabel(c.MaxRisk, risk: true)}",
+                    $"Dubina: {ComponentDepth(c.Depth)}"
+                },
+                url = Url.Action("Index", "Vulnerabilities", new { runId = o.Run.RunId, componentId = c.ComponentId })
+            })
+        });
+    }
 }
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="stat-card">
-            <div class="stat-label">Projekti</div>
-            <div class="stat-value">@Model.ProjectCount</div>
-        </div>
+@* ---------- Top metrics ---------- *@
+<section class="metric-strip mb-3" aria-label="Ukupno u bazi">
+    <div class="metric">
+        <div class="metric-label">Projekti</div>
+        <div class="metric-value">@s.ProjectCount</div>
+        <div class="metric-sub">Uvozi SBOM-a: @s.AnalysisRunCount</div>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="stat-card">
-            <div class="stat-label">Analize</div>
-            <div class="stat-value">@Model.AnalysisRunCount</div>
-        </div>
+    <div class="metric">
+        <div class="metric-label">Analizirane komponente</div>
+        <div class="metric-value">@s.ComponentCount</div>
+        <div class="metric-sub">bez korenske komponente</div>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="stat-card">
-            <div class="stat-label">Komponente</div>
-            <div class="stat-value">@Model.ComponentCount</div>
-        </div>
+    <div class="metric">
+        <div class="metric-label" title="Broj različitih OSV ID-jeva u bazi. Isti bezbednosni problem (isti CVE) može imati više OSV zapisa, npr. GHSA i PYSEC.">OSV zapisi</div>
+        <div class="metric-value">@s.VulnerabilityCount</div>
+        <div class="metric-sub">jedinstveni OSV ID-jevi</div>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="stat-card">
-            <div class="stat-label" title="Broj različitih OSV ID-jeva u bazi. Isti bezbednosni problem (isti CVE) može imati više OSV zapisa, npr. GHSA i PYSEC.">OSV zapisi</div>
-            <div class="stat-value">@Model.VulnerabilityCount</div>
-        </div>
+    <div class="metric">
+        <div class="metric-label" title="Veza „komponenta – OSV zapis“ u svim uvozima, uključujući nalaze koje poslednja provera nije ponovo potvrdila.">Nalazi</div>
+        <div class="metric-value">@s.FindingCount</div>
+        <div class="metric-sub">Neverifikovano: @s.UnverifiedFindingCount</div>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="stat-card">
-            <div class="stat-label" title="Veza „komponenta – OSV zapis“ u svim uvozima, uključujući nalaze koje poslednja provera nije ponovo potvrdila.">Nalazi</div>
-            <div class="stat-value">@Model.FindingCount</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="stat-card">
-            <div class="stat-label">Neverifikovano</div>
-            <div class="stat-value">@Model.UnverifiedFindingCount</div>
-        </div>
-    </div>
-</div>
-<p class="text-muted small mt-n2 mb-4">
-    <strong>OSV zapisi</strong> su jedinstveni OSV ID-jevi; jedan bezbednosni problem (CVE) može imati više zapisa iz različitih izvora.
-    <strong>Nalazi</strong> povezuju komponentu sa OSV zapisom u svim uvozima, uključujući ranije pronađene.
-</p>
+</section>
 
-<div class="panel">
-    <h2 class="h6 mb-3">Poslednje analize</h2>
-
-    @if (Model.RecentAnalyses.Count == 0)
-    {
-        <div class="text-center text-muted py-4">
-            <p class="mb-1 fw-semibold">Još nema analiza.</p>
-            <p class="mb-2 small">Svaki otpremljeni CycloneDX fajl pojaviće se ovde.</p>
-            <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi SBOM</a>
+@if (latest is null)
+{
+    <div class="panel">
+        <div class="empty-state">
+            <p class="empty-state-title">Još nema uvezenih SBOM dokumenata.</p>
+            <p class="small mb-3">
+                Otpremite CycloneDX JSON fajl. Aplikacija će izdvojiti komponente i graf zavisnosti,
+                a zatim možete pokrenuti proveru poznatih ranjivosti preko servisa OSV.dev.
+                Primeri se nalaze u folderu <code>Samples</code>.
+            </p>
+            <a class="btn btn-primary" asp-controller="Sbom" asp-action="Upload">Otpremi SBOM</a>
         </div>
-    }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>Projekat</th>
-                        <th>SBOM fajl</th>
-                        <th>Status</th>
-                        <th class="text-end">Komponente</th>
-                        <th>Započeto (UTC)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var run in Model.RecentAnalyses)
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-3">
+        @* ---------- Risk overview of one import ---------- *@
+        <div class="col-xl-8">
+            <section class="panel h-100" aria-labelledby="overviewTitle">
+                <div class="panel-head">
+                    <h2 class="panel-title" id="overviewTitle">Raspodela nalaza</h2>
+                    @if (o is not null)
                     {
-                        <tr>
-                            <td>@run.ProjectName</td>
-                            <td class="text-break">
-                                <a asp-controller="Sbom" asp-action="Details" asp-route-id="@run.AnalysisRunId">@(run.SbomFileName ?? "—")</a>
-                            </td>
-                            <td>@DisplayText.For(run.Status)</td>
-                            <td class="text-end">@run.ComponentCount</td>
-                            <td>@run.StartedAt.ToString("yyyy-MM-dd HH:mm")</td>
-                        </tr>
+                        <span class="panel-note">
+                            Uvoz #@o.Run.RunId · @o.Run.ProjectName · OSV provera @o.Run.ScanCompletedAt?.ToString("yyyy-MM-dd HH:mm") UTC
+                        </span>
                     }
-                </tbody>
-            </table>
+                </div>
+
+                @if (o is null)
+                {
+                    <div class="empty-state py-3">
+                        <p class="empty-state-title">Nijedan uvoz još nema uspešnu OSV proveru.</p>
+                        <p class="small mb-0">
+                            Grafikoni se prikazuju tek kada OSV.dev odgovori za komponente uvoza. Neuspela provera
+                            se ovde ne prikazuje kao „nema ranjivosti“.
+                        </p>
+                    </div>
+                }
+                else if (o.ActiveFindingCount == 0)
+                {
+                    <div class="empty-state py-3">
+                        <p class="empty-state-title">Provera nije pronašla aktivne nalaze za ovaj uvoz.</p>
+                        <p class="small mb-0">
+                            @if (o.RejectedFindingCount > 0)
+                            {
+                                <text>Ručno odbačeni nalazi (@o.RejectedFindingCount) nisu uključeni. </text>
+                            }
+                            To znači da OSV.dev nema poznatih zapisa za proverene verzije, a ne da su komponente sigurne.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <p class="small text-muted mb-3">
+                        Aktivni nalazi: <strong>@o.ActiveFindingCount</strong> · pogođene komponente: <strong>@o.AffectedComponentCount</strong> · neverifikovano: <strong>@o.UnverifiedFindingCount</strong>.
+                        Nalaz = komponenta × OSV zapis.
+                        @if (o.RejectedFindingCount > 0)
+                        {
+                            <text>Ručno odbačeni nalazi (@o.RejectedFindingCount) nisu uključeni.</text>
+                        }
+                    </p>
+
+                    <div class="row g-4">
+                        @* A: estimated risk distribution *@
+                        <div class="col-md-6">
+                            <figure class="chart-figure">
+                                <figcaption class="chart-caption">
+                                    <span class="chart-title">Procenjeni rizik</span>
+                                    <span class="chart-note">CVSS × faktor izloženosti (procena iz grafa)</span>
+                                </figcaption>
+                                <div class="chart-box" style="height: @(36 + riskBuckets.Count * 34)px">
+                                    <canvas id="riskChart" role="img"
+                                            aria-label="Procenjeni rizik, broj nalaza po kategoriji: @string.Join(", ", riskBuckets.Select(c => $"{BucketLabel(c.Bucket, true)}: {c.Count}"))"></canvas>
+                                </div>
+                                <ul class="dist-legend" aria-hidden="true">
+                                    @foreach (var c in riskBuckets)
+                                    {
+                                        <li><span class="legend-dot legend-square @BucketFill(c.Bucket) @(c.Bucket == SeverityBucket.NoScore ? "is-unknown" : "")"></span>@BucketLabel(c.Bucket, true) <strong>@c.Count</strong></li>
+                                    }
+                                </ul>
+                            </figure>
+                        </div>
+
+                        @* C: findings by dependency depth, split by CVSS severity *@
+                        <div class="col-md-6">
+                            <figure class="chart-figure">
+                                <figcaption class="chart-caption">
+                                    <span class="chart-title">Nalazi po dubini zavisnosti</span>
+                                    <span class="chart-note">boja = CVSS ozbiljnost (OSV podatak)</span>
+                                </figcaption>
+                                @if (o.HasDepthData)
+                                {
+                                    <div class="chart-box" style="height: @(36 + depthRows.Count * 44)px">
+                                        <canvas id="depthChart" role="img"
+                                                aria-label="Nalazi po dubini: @string.Join(", ", depthRows.Select(r => $"{DepthLabel(r.Group)}: {r.Total}"))"></canvas>
+                                    </div>
+                                    <ul class="dist-legend" aria-hidden="true">
+                                        @foreach (var b in cvssBuckets)
+                                        {
+                                            <li><span class="legend-dot legend-square @BucketFill(b)"></span>@BucketLabel(b) <strong>@o.CvssDistribution.Single(c => c.Bucket == b).Count</strong></li>
+                                        }
+                                    </ul>
+                                }
+                                else
+                                {
+                                    <p class="small text-muted mb-0">
+                                        Ovaj SBOM nema podatke o zavisnostima (odeljak „dependencies“), pa dubina i izloženost nisu poznate.
+                                        Svih @o.ActiveFindingCount nalaza ima nepoznatu dubinu.
+                                    </p>
+                                }
+                            </figure>
+                        </div>
+                    </div>
+
+                    var noRisk = o.RiskDistribution.Single(c => c.Bucket == SeverityBucket.NoScore).Count;
+                    <p class="small text-muted mt-3 mb-2">
+                        @if (noRisk > 0)
+                        {
+                            <text>Nalazi bez izračunatog rizika: @noRisk. Razlog je OSV zapis bez CVSS vektora ili nepoznata dubina komponente u grafu; broj se ne izmišlja. </text>
+                        }
+                        Dubina je izračunata iz grafa zavisnosti u SBOM-u. Ona ne dokazuje da se ranjivi kod izvršava.
+                    </p>
+
+                    @* Text alternative for both charts: the same numbers as a table. *@
+                    <details class="chart-data">
+                        <summary>Podaci grafikona u tabeli</summary>
+                        <div class="table-responsive mt-2">
+                            <table class="table table-sm matrix align-middle mb-2">
+                                <caption class="small">Procenjeni rizik (broj nalaza)</caption>
+                                <thead>
+                                    <tr>
+                                        @foreach (var c in riskBuckets)
+                                        {
+                                            <th scope="col">@BucketLabel(c.Bucket, true)</th>
+                                        }
+                                        <th scope="col">Ukupno</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        @foreach (var c in riskBuckets)
+                                        {
+                                            <td>@c.Count</td>
+                                        }
+                                        <td class="fw-semibold">@o.ActiveFindingCount</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        @if (o.HasDepthData)
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm matrix align-middle mb-0">
+                                    <caption class="small">Dubina zavisnosti × CVSS ozbiljnost (broj nalaza)</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Dubina</th>
+                                            @foreach (var b in cvssBuckets)
+                                            {
+                                                <th scope="col">@BucketLabel(b)</th>
+                                            }
+                                            <th scope="col">Ukupno</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var row in depthRows)
+                                        {
+                                            <tr>
+                                                <th scope="row" class="fw-normal">@DepthLabel(row.Group)</th>
+                                                @foreach (var c in row.Cells.Where(c => cvssBuckets.Contains(c.Bucket)))
+                                                {
+                                                    <td>
+                                                        @if (c.Count == 0)
+                                                        {
+                                                            <span class="matrix-cell is-zero">0</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="matrix-cell @(c.Bucket switch { SeverityBucket.Critical => "tone-critical", SeverityBucket.High => "tone-high", SeverityBucket.Medium => "tone-medium", SeverityBucket.Low => "tone-low", _ => "tone-neutral" })">@c.Count</span>
+                                                        }
+                                                    </td>
+                                                }
+                                                <td class="fw-semibold">@row.Total</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </details>
+                }
+            </section>
         </div>
+
+        @* ---------- Latest import and next steps ---------- *@
+        <div class="col-xl-4">
+            <section class="panel h-100" aria-labelledby="latestTitle">
+                <div class="panel-head">
+                    <h2 class="panel-title" id="latestTitle">Poslednji uvoz</h2>
+                    <span class="panel-note">#@latest.RunId</span>
+                </div>
+                <dl class="vuln-dl mb-3">
+                    <dt>Projekat</dt>
+                    <dd>@latest.ProjectName</dd>
+                    <dt>SBOM fajl</dt>
+                    <dd class="value-break">@(latest.SbomFileName ?? "—")</dd>
+                    <dt>Komponente</dt>
+                    <dd>@latest.ComponentCount</dd>
+                    <dt>OSV provera</dt>
+                    <dd><span class="badge text-wrap text-start @DisplayText.BadgeClass(latest.ScanState)">@DisplayText.For(latest.ScanState)</span></dd>
+                </dl>
+
+                <div class="d-flex flex-wrap gap-2">
+                    @if (latest.ComponentCount > 0)
+                    {
+                        <form asp-controller="Sbom" asp-action="ScanVulnerabilities" asp-route-id="@latest.RunId" method="post" class="js-loading-form">
+                            <button type="submit" class="btn @(latest.ScanState == ScanState.NotScanned ? "btn-primary" : "btn-outline-secondary") btn-sm">
+                                <span class="spinner-border spinner-border-sm me-1 d-none" aria-hidden="true"></span>
+                                <span class="js-label">@(latest.ScanState == ScanState.NotScanned ? "Proveri ranjivosti" : "Ponovi OSV proveru")</span>
+                            </button>
+                        </form>
+                    }
+                    <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Details" asp-route-id="@latest.RunId">Detalji uvoza</a>
+                    <a class="btn btn-ghost btn-sm" asp-controller="Graph" asp-action="Index" asp-route-runId="@latest.RunId">Graf</a>
+                    @if (latest.FindingCount > 0)
+                    {
+                        <a class="btn btn-ghost btn-sm" asp-controller="Vulnerabilities" asp-action="Index" asp-route-runId="@latest.RunId">Ranjivosti</a>
+                        <a class="btn btn-ghost btn-sm" asp-controller="Recommendations" asp-action="Index" asp-route-runId="@latest.RunId">Preporuke</a>
+                    }
+                </div>
+                <p class="small text-muted mt-3 mb-0">
+                    OSV provera šalje servisu OSV.dev samo ekosistem, naziv i verziju paketa.
+                </p>
+            </section>
+        </div>
+    </div>
+
+    @* ---------- B: components with the most vulnerabilities ---------- *@
+    @if (o is not null && o.TopComponents.Count > 0)
+    {
+        <section class="panel mb-3" aria-labelledby="topTitle">
+            <div class="panel-head">
+                <h2 class="panel-title" id="topTitle">Komponente sa najviše ranjivosti</h2>
+                <span class="panel-note">Uvoz #@o.Run.RunId · @o.Run.ProjectName · prvih @RiskOverview.TopComponentLimit</span>
+            </div>
+            <p class="small text-muted mb-2">
+                Dužina trake = broj različitih ranjivosti (OSV zapisi istog CVE-a broje se jednom). Boja = najviši procenjeni rizik
+                među aktivnim nalazima komponente. Klik na traku otvara njene nalaze.
+            </p>
+            <div class="chart-box" style="height: @(36 + o.TopComponents.Count * 34)px">
+                <canvas id="topChart" role="img"
+                        aria-label="Komponente sa najviše ranjivosti: @string.Join(", ", o.TopComponents.Select(c => $"{c.Name} {c.Version}: {c.VulnerabilityCount}"))"></canvas>
+            </div>
+            <ul class="dist-legend" aria-hidden="true">
+                @foreach (var b in o.TopComponents.Select(c => c.MaxRisk).Distinct().OrderBy(b => Array.IndexOf(RiskOverview.Buckets.ToArray(), b)))
+                {
+                    <li><span class="legend-dot legend-square @BucketFill(b) @(b == SeverityBucket.NoScore ? "is-unknown" : "")"></span>@BucketLabel(b, true)</li>
+                }
+            </ul>
+            <details class="chart-data mt-2">
+                <summary>Podaci grafikona u tabeli</summary>
+                <div class="table-responsive mt-2">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Komponenta</th>
+                                <th scope="col">Verzija</th>
+                                <th scope="col">Dubina</th>
+                                <th scope="col" class="text-end">Ranjivosti</th>
+                                <th scope="col" class="text-end">Nalazi</th>
+                                <th scope="col">Najviši procenjeni rizik</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in o.TopComponents)
+                            {
+                                <tr>
+                                    <td class="text-break"><a asp-controller="Vulnerabilities" asp-action="Index" asp-route-runId="@o.Run.RunId" asp-route-componentId="@c.ComponentId">@c.Name</a></td>
+                                    <td class="value-break">@(c.Version ?? "—")</td>
+                                    <td>@ComponentDepth(c.Depth)</td>
+                                    <td class="text-end">@c.VulnerabilityCount</td>
+                                    <td class="text-end">@c.FindingCount</td>
+                                    <td>@BucketLabel(c.MaxRisk, true)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
     }
-</div>
+
+    @* ---------- Recent imports ---------- *@
+    <section class="panel" aria-labelledby="recentTitle">
+        <div class="panel-head">
+            <h2 class="panel-title" id="recentTitle">Poslednje analize</h2>
+            <a class="small" asp-controller="History" asp-action="Index">Cela istorija analiza</a>
+        </div>
+        <div class="panel-flush-x panel-flush-bottom">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle history-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Projekat</th>
+                            <th scope="col">SBOM fajl</th>
+                            <th scope="col">OSV provera</th>
+                            <th scope="col" class="text-end">Komponente</th>
+                            <th scope="col" class="text-end">Nalazi</th>
+                            <th scope="col">Uvezeno (UTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var run in Model.RecentRuns)
+                        {
+                            <tr>
+                                <td data-label="Projekat">@run.ProjectName</td>
+                                <td data-label="SBOM fajl" class="text-break">
+                                    <a asp-controller="Sbom" asp-action="Details" asp-route-id="@run.RunId">@(run.SbomFileName ?? "—")</a>
+                                </td>
+                                <td data-label="OSV provera"><span class="badge text-wrap text-start @DisplayText.BadgeClass(run.ScanState)">@DisplayText.For(run.ScanState)</span></td>
+                                <td data-label="Komponente" class="text-end">@run.ComponentCount</td>
+                                <td data-label="Nalazi" class="text-end">@(run.ScanState is ScanState.NotScanned or ScanState.Failed or ScanState.NothingQueryable && run.FindingCount == 0 ? "—" : run.FindingCount.ToString())</td>
+                                <td data-label="Uvezeno (UTC)" class="text-nowrap">@run.ImportedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+}
+
+@section Scripts {
+    @if (chartJson != "null")
+    {
+        <script type="application/json" id="dashboardChartData">@Html.Raw(chartJson)</script>
+        <script src="~/lib/chartjs/dist/chart.umd.min.js"></script>
+        <script src="~/js/dashboard-charts.js" asp-append-version="true"></script>
+    }
+}

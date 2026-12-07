@@ -1,0 +1,181 @@
+@model ComponentsPageViewModel
+@{
+    ViewData["Title"] = "Graf zavisnosti";
+    ViewData["Subtitle"] = "Deklarisane zavisnosti iz SBOM-a, obojene prema procenjenom riziku nalaza.";
+    var graph = Model.Graph;
+}
+
+@if (graph is null)
+{
+    <div class="panel">
+        <div class="empty-state">
+            <p class="empty-state-title">Još nema uvoza.</p>
+            <p class="small mb-3">Otpremite CycloneDX SBOM da biste videli graf zavisnosti.</p>
+            <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi SBOM</a>
+        </div>
+    </div>
+    return;
+}
+
+@{
+    var stats = graph.Statistics;
+}
+
+<div id="graphPage"
+     data-data-url="@Url.Action("Data", "Graph", new { runId = graph.AnalysisRunId })"
+     data-vulnerability-url="@Url.Action("Details", "Vulnerabilities")"
+     data-run-id="@graph.AnalysisRunId">
+
+    <div class="filter-bar mb-3">
+    <form method="get" asp-action="Index" class="d-flex flex-wrap align-items-end gap-2" id="runSelectorForm">
+        <div class="flex-grow-1 min-w-0">
+            <label for="runId" class="form-label">Uvoz</label>
+            <select id="runId" name="runId" class="form-select form-select-sm">
+                @foreach (var run in Model.Runs)
+                {
+                    <option value="@run.Id" selected="@(run.Id == graph.AnalysisRunId)">
+                        #@run.Id &middot; @run.ProjectName &middot; @(run.SbomFileName ?? "—") &middot; @run.ImportedAt.ToString("yyyy-MM-dd HH:mm") UTC
+                    </option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Prikaži</button>
+        <a class="btn btn-ghost btn-sm" asp-controller="Vulnerabilities" asp-action="Index" asp-route-runId="@graph.AnalysisRunId">Ranjivosti</a>
+        <a class="btn btn-ghost btn-sm" asp-controller="Components" asp-action="Index" asp-route-runId="@graph.AnalysisRunId">Komponente (tabela)</a>
+    </form>
+    <dl class="graph-stats mt-3 mb-0 pt-3 border-top">
+        <div><dt>Komponente</dt><dd>@stats.TotalComponents</dd></div>
+        <div><dt><span class="stat-swatch pos-direct"></span>Direktne</dt><dd>@stats.Direct</dd></div>
+        <div><dt><span class="stat-swatch pos-transitive"></span>Tranzitivne</dt><dd>@stats.Transitive</dd></div>
+        <div><dt><span class="stat-swatch pos-unreachable"></span>Nedostupne</dt><dd>@stats.Unreachable</dd></div>
+        <div><dt><span class="stat-swatch pos-isolated"></span>Izolovane</dt><dd>@stats.Isolated</dd></div>
+        <div><dt>Veze</dt><dd>@stats.Edges</dd></div>
+        <div><dt>Ciklusi</dt><dd>@stats.Cycles</dd></div>
+    </dl>
+    </div>
+
+    @if (!graph.HasDependencyData)
+    {
+        <div class="alert alert-warning small" role="status">
+            <strong>Nema podataka o zavisnostima.</strong>
+            Ovaj SBOM nema sekciju <code>dependencies</code>, pa su veze i dubina <em>nepoznate</em>. Sve komponente su prikazane kao izolovane,
+            a njihova izloženost i skor rizika se ne računaju. Graf ne izmišlja veze.
+        </div>
+    }
+    else if (!graph.HasRoot)
+    {
+        <div class="alert alert-warning small" role="status">
+            <strong>Korenska komponenta je nepoznata.</strong>
+            SBOM nema <code>metadata.component</code>, pa se dubina ne može meriti od aplikacije.
+        </div>
+    }
+
+    <div class="filter-bar mb-3" id="graphFilters">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-lg-5 position-relative">
+                <label for="graphSearch" class="form-label">Pretraga komponente (naziv, verzija, PURL)</label>
+                <input id="graphSearch" type="search" maxlength="100" class="form-control form-control-sm" autocomplete="off" aria-controls="graphSearchResults" placeholder="npr. lodash ili pkg:npm/…" />
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <label for="filterPosition" class="form-label">Položaj</label>
+                <select id="filterPosition" class="form-select form-select-sm">
+                    <option value="">Sve komponente</option>
+                    <option value="Direct">Direktne (dubina 1)</option>
+                    <option value="Transitive">Tranzitivne (dubina 2+)</option>
+                    <option value="UnknownDepth">Nepoznata dubina (nedostupne i izolovane)</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-4">
+                <div class="filter-chip filter-chip-focus">
+                    <input class="form-check-input" type="checkbox" id="filterFocus" />
+                    <label class="form-check-label" for="filterFocus">Fokus: samo ranjive komponente i putanje od korena</label>
+                </div>
+            </div>
+        </div>
+        <ul class="list-group list-group-flush small graph-search-results mt-2 d-none" id="graphSearchResults" aria-live="polite"></ul>
+
+        <fieldset class="mt-3">
+            <legend class="form-label">Status ranjivosti (legenda i filter)</legend>
+            <div class="d-flex flex-wrap gap-2" id="stateFilters">
+                <div class="filter-chip"><input class="form-check-input" type="checkbox" id="stCritical" value="critical" checked /><label class="form-check-label" for="stCritical" title="Najveći procenjeni rizik nalaza: kritičan (9.0–10.0)"><span class="legend-dot state-critical"></span>Kritičan</label></div>
+                <div class="filter-chip"><input class="form-check-input" type="checkbox" id="stHigh" value="high" checked /><label class="form-check-label" for="stHigh" title="Najveći procenjeni rizik nalaza: visok (7.0–8.9)"><span class="legend-dot state-high"></span>Visok</label></div>
+                <div class="filter-chip"><input class="form-check-input" type="checkbox" id="stMedium" value="medium" checked /><label class="form-check-label" for="stMedium" title="Najveći procenjeni rizik nalaza: srednji (4.0–6.9)"><span class="legend-dot state-medium"></span>Srednji</label></div>
+                <div class="filter-chip"><input class="form-check-input" type="checkbox" id="stLow" value="low" checked /><label class="form-check-label" for="stLow" title="Najveći procenjeni rizik nalaza: nizak (do 3.9)"><span class="legend-dot state-low"></span>Nizak</label></div>
+                <div class="filter-chip"><input class="form-check-input" type="checkbox" id="stNoScore" value="noScore" checked /><label class="form-check-label" for="stNoScore" title="Komponenta ima nalaze, ali rizik nije izračunat (nema CVSS vektora ili je dubina nepoznata)"><span class="legend-dot state-noscore"></span>Ranjiva, rizik nije izračunat</label></div>
+                <div class="filter-chip"><input class="form-check-input" type="checkbox" id="stRejected" value="rejectedOnly" checked /><label class="form-check-label" for="stRejected"><span class="legend-dot state-rejected"></span>Svi nalazi odbačeni</label></div>
+                <div class="filter-chip"><input class="form-check-input" type="checkbox" id="stNoKnown" value="noKnown" checked /><label class="form-check-label" for="stNoKnown" title="Poslednja OSV provera je uspela i nije vratila nalaze"><span class="legend-dot state-noknown"></span>Bez poznatih ranjivosti</label></div>
+                <div class="filter-chip"><input class="form-check-input" type="checkbox" id="stUnknown" value="unknown" checked /><label class="form-check-label" for="stUnknown" title="Nije provereno, provera nije uspela ili nije kompletna"><span class="legend-dot state-unknown"></span>Status nepoznat</label></div>
+            </div>
+        </fieldset>
+        <p class="small text-muted mt-2 mb-0">
+            Korenska komponenta se uvek prikazuje. „Status nepoznat“ (nije provereno, neuspešno ili nepotpuno) nikad ne znači „bez ranjivosti“.
+        </p>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-8">
+            <div class="panel p-0 graph-panel">
+                <div class="graph-toolbar">
+                    <span class="text-muted tabular" id="drawnCount" aria-live="polite"></span>
+                    <div class="ms-auto d-flex flex-wrap gap-1" role="group" aria-label="Prikaz grafa">
+                        <button type="button" class="btn btn-ghost btn-sm" id="zoomOut" aria-label="Umanji">−</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="zoomIn" aria-label="Uvećaj">+</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="fitGraph" title="Prilagodi prikaz tako da ceo nacrtani graf stane">Uklopi</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="resetFilters">Poništi filtere</button>
+                    </div>
+                </div>
+                <div class="position-relative">
+                    <div id="graphStatus" class="graph-status" role="status">
+                        <div class="spinner-border spinner-border-sm me-2" aria-hidden="true"></div>Učitavanje grafa zavisnosti...
+                    </div>
+                    <div id="dependencyGraph" class="dependency-graph" aria-label="Graf zavisnosti obojen prema riziku. Isti podaci su dostupni kroz pretragu i panel sa detaljima."></div>
+                </div>
+                <div class="graph-legend">
+                    <span class="graph-legend-title">Oblik i ivica:</span>
+                    <span><span class="legend-dot state-root"></span>Korenska komponenta</span>
+                    <span>Veći čvor = ima nalaze</span>
+                    <span><span class="legend-dot state-noknown"></span>Obrub = provereno, bez poznatih</span>
+                    <span><span class="legend-dot state-unknown"></span>Romb = status nepoznat</span>
+                    <span><span class="legend-dot legend-dotted"></span>Tačkasta ivica = nepoznata dubina</span>
+                    <span><span class="legend-line"></span>Ciklična veza</span>
+                    <span><span class="legend-line legend-path"></span>Putanja izabrane komponente</span>
+                </div>
+            </div>
+            <p class="small text-muted mt-2 mb-0">
+                <strong>Deklarisane zavisnosti, a ne dostupnost ranjivog koda.</strong>
+                Nivoi odozgo nadole: koren, dubina 1 (direktne), dubina 2, 3… a ispod njih nedostupne, pa izolovane komponente.
+                Boja čvora je najveći <em>procenjeni</em> rizik njegovih nalaza (CVSS × faktor izloženosti), a ne dokaz da se ranjivi kod izvršava.
+            </p>
+        </div>
+        <div class="col-lg-4">
+            <aside class="panel h-100 graph-details" id="componentDetails" aria-live="polite">
+                <h2 class="panel-title mb-2">Detalji komponente</h2>
+                <p class="text-muted small mb-0" id="detailsEmpty">Kliknite na čvor u grafu ili izaberite komponentu iz pretrage.</p>
+                <div class="d-none" id="detailsBody">
+                    <p class="small text-warning-emphasis d-none" id="detailsHidden">Ova komponenta trenutno nije nacrtana zbog izabranih filtera.</p>
+                    <dl class="small mb-3" id="detailsList">
+                        <dt>Naziv</dt><dd class="text-break" data-field="name"></dd>
+                        <dt>Verzija</dt><dd class="text-break mono" data-field="version"></dd>
+                        <dt>Ekosistem</dt><dd data-field="ecosystem"></dd>
+                        <dt>PURL</dt><dd class="text-break"><code data-field="purl"></code></dd>
+                        <dt>Položaj</dt><dd data-field="position"></dd>
+                        <dt>Dubina</dt><dd data-field="depth"></dd>
+                        <dt>Najkraća deklarisana putanja (istaknuta u grafu)</dt><dd class="text-break" data-field="path"></dd>
+                        <dt>Zahtevaju je</dt><dd class="text-break" data-field="parents"></dd>
+                        <dt>Zavisi od</dt><dd class="text-break" data-field="children"></dd>
+                        <dt>U ciklusu</dt><dd data-field="cycle"></dd>
+                        <dt>OSV provera</dt><dd data-field="check"></dd>
+                    </dl>
+                    <h3 class="panel-title mb-2">Povezane ranjivosti</h3>
+                    <ul class="list-unstyled small mb-0" id="detailsVulns"></ul>
+                </div>
+            </aside>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/cytoscape/dist/cytoscape.min.js"></script>
+    <script src="~/js/graph-common.js" asp-append-version="true"></script>
+    <script src="~/js/dependency-graph.js" asp-append-version="true"></script>
+}

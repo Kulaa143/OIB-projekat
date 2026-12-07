@@ -1,12 +1,17 @@
-@model AnalysisRun
+@model ImportDetailsViewModel
+@using System.Globalization
+@using DependencySecurityAnalyzer.Web.Services.Risk
 @{
     ViewData["Title"] = "Detalji uvoza";
+    ViewData["Subtitle"] = "Uvoz #" + Model.Run.Id + " · " + (Model.Run.SbomFileName ?? "SBOM") + ": komponente, OSV provera i rizik po nalazu.";
+    var run = Model.Run;
     // Warnings are stored with the import, so they stay visible after the first page view.
-    var warnings = Model.ImportWarnings;
+    var warnings = run.ImportWarnings;
     var message = TempData["ImportMessage"] as string;
-    var root = Model.Components.FirstOrDefault(c => c.IsRoot);
-    var dependencies = Model.Components.Where(c => !c.IsRoot).ToList();
-    var scan = VulnerabilityScanSummary.From(dependencies);
+    var root = Model.Root;
+    // Phase 3: the summary counts ALL components; the table shows only the current page.
+    var scan = Model.Scan;
+    var paging = Model.Paging;
     var scanMessage = TempData["ScanMessage"] as string;
     var scanWarning = TempData["ScanWarning"] as string;
     var scanError = TempData["ScanError"] as string;
@@ -45,26 +50,26 @@
 <div class="row g-3 mb-3">
     <div class="col-md-6">
         <div class="panel h-100">
-            <h2 class="h6 mb-3">Uvoz</h2>
+            <h2 class="panel-title mb-3">Uvoz</h2>
             <dl class="row mb-0 small">
                 <dt class="col-5">Projekat</dt>
-                <dd class="col-7">@Model.Project?.Name</dd>
+                <dd class="col-7">@run.Project?.Name</dd>
                 <dt class="col-5">SBOM fajl</dt>
-                <dd class="col-7 text-break">@(Model.SbomFileName ?? "—")</dd>
+                <dd class="col-7 text-break">@(run.SbomFileName ?? "—")</dd>
                 <dt class="col-5">CycloneDX verzija</dt>
-                <dd class="col-7">@(Model.SbomSpecVersion ?? "—")</dd>
+                <dd class="col-7">@(run.SbomSpecVersion ?? "—")</dd>
                 <dt class="col-5">Status</dt>
-                <dd class="col-7">@DisplayText.For(Model.Status)</dd>
+                <dd class="col-7">@DisplayText.For(run.Status)</dd>
                 <dt class="col-5">Uvezeno (UTC)</dt>
-                <dd class="col-7">@Model.StartedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+                <dd class="col-7">@run.StartedAt.ToString("yyyy-MM-dd HH:mm")</dd>
                 <dt class="col-5">Podaci o zavisnostima</dt>
-                <dd class="col-7">@(Model.HasDependencyData ? "Da" : "Ne (dubina je nepoznata)")</dd>
+                <dd class="col-7">@(run.HasDependencyData ? "Da" : "Ne (dubina je nepoznata)")</dd>
             </dl>
         </div>
     </div>
     <div class="col-md-6">
         <div class="panel h-100">
-            <h2 class="h6 mb-3">Aplikacija (korenska komponenta)</h2>
+            <h2 class="panel-title mb-3">Aplikacija (korenska komponenta)</h2>
             @if (root is null)
             {
                 <p class="text-muted small mb-0">SBOM ne opisuje samu aplikaciju (nema <code>metadata.component</code>).</p>
@@ -75,7 +80,7 @@
                     <dt class="col-5">Naziv</dt>
                     <dd class="col-7 text-break">@root.Name</dd>
                     <dt class="col-5">Verzija</dt>
-                    <dd class="col-7">@(root.Version ?? "—")</dd>
+                    <dd class="col-7 mono">@(root.Version ?? "—")</dd>
                     <dt class="col-5">Tip</dt>
                     <dd class="col-7">@(root.Type ?? "—")</dd>
                 </dl>
@@ -86,25 +91,25 @@
 
 <div class="panel mb-3">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-        <h2 class="h6 mb-0">Provera ranjivosti (OSV.dev)</h2>
-        @if (dependencies.Count > 0)
+        <h2 class="panel-title mb-0">Provera ranjivosti (OSV.dev)</h2>
+        @if (Model.ComponentCount > 0)
         {
-            <form asp-controller="Sbom" asp-action="ScanVulnerabilities" asp-route-id="@Model.Id" method="post" class="js-loading-form">
+            <form asp-controller="Sbom" asp-action="ScanVulnerabilities" asp-route-id="@run.Id" method="post" class="js-loading-form">
                 <button type="submit" class="btn btn-primary btn-sm">
                     <span class="spinner-border spinner-border-sm me-1 d-none" aria-hidden="true"></span>
-                    <span class="js-label">@(Model.VulnerabilityScanCompletedAt is null ? "Proveri ranjivosti" : "Ponovi proveru")</span>
+                    <span class="js-label">@(run.VulnerabilityScanCompletedAt is null ? "Proveri ranjivosti" : "Ponovi proveru")</span>
                 </button>
             </form>
         }
     </div>
 
-    @if (Model.VulnerabilityScanCompletedAt is null)
+    @if (run.VulnerabilityScanCompletedAt is null)
     {
         <p class="text-muted small mb-2">Provera još nije pokrenuta. Komponente se šalju servisu OSV.dev (ekosistem, naziv paketa i verzija iz PURL-a).</p>
     }
     else
     {
-        <p class="small mb-2">Poslednja provera (UTC): <strong>@Model.VulnerabilityScanCompletedAt.Value.ToString("yyyy-MM-dd HH:mm:ss")</strong></p>
+        <p class="small mb-2">Poslednja provera (UTC): <strong>@run.VulnerabilityScanCompletedAt.Value.ToString("yyyy-MM-dd HH:mm:ss")</strong></p>
         <div class="d-flex flex-wrap gap-2 small mb-2">
             <span class="badge text-bg-danger">@DisplayText.For(VulnerabilityCheckStatus.VulnerabilitiesFound): @scan.VulnerabilitiesFound</span>
             <span class="badge text-bg-success">@DisplayText.For(VulnerabilityCheckStatus.NoKnownVulnerabilities): @scan.NoKnownVulnerabilities</span>
@@ -132,11 +137,17 @@
 </div>
 
 <div class="panel">
-    <h2 class="h6 mb-3">Komponente (@dependencies.Count)</h2>
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+        <h2 class="panel-title mb-0">Komponente (@Model.ComponentCount)</h2>
+        @if (paging.TotalPages > 1)
+        {
+            <span class="small text-muted">Prikazane su komponente @paging.FirstItem–@paging.LastItem od @paging.TotalItems</span>
+        }
+    </div>
 
-    @if (dependencies.Count == 0)
+    @if (Model.ComponentCount == 0)
     {
-        <p class="text-muted text-center py-3 mb-0">Ovaj SBOM ne sadrži komponente.</p>
+        <div class="empty-state py-3"><p class="empty-state-title mb-0">Ovaj SBOM ne sadrži komponente.</p></div>
     }
     else
     {
@@ -154,11 +165,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var component in dependencies)
+                    @foreach (var component in Model.PageComponents)
                     {
                         <tr>
                             <td class="text-break">@component.Name</td>
-                            <td>@(component.Version ?? "—")</td>
+                            <td class="value-break mono">@(component.Version ?? "—")</td>
                             <td>@(component.Type ?? "—")</td>
                             <td>
                                 @if (component.Ecosystem is null)
@@ -185,12 +196,14 @@
                                 {
                                     var vulnerability = finding.Vulnerability!;
                                     var cves = vulnerability.Aliases.Where(a => a.StartsWith("CVE-", StringComparison.OrdinalIgnoreCase)).ToList();
-                                    <div class="mt-1 text-nowrap">
+                                    @* Phase 4A: the line may wrap, so the table no longer grows wider than its card. *@
+                                    <div class="mt-1">
                                         @* External identifiers are HTML-encoded by Razor and URL-encoded in the link. *@
-                                        <a href="https://osv.dev/vulnerability/@Uri.EscapeDataString(vulnerability.OsvId)" target="_blank" rel="noopener noreferrer">@vulnerability.OsvId</a>
+                                        <a href="https://osv.dev/vulnerability/@Uri.EscapeDataString(vulnerability.OsvId)" target="_blank" rel="noopener noreferrer" class="mono">@vulnerability.OsvId</a>
+                                        <a class="small" asp-controller="Vulnerabilities" asp-action="Details" asp-route-id="@vulnerability.Id" asp-route-runId="@run.Id">detalji</a>
                                         @if (cves.Count > 0)
                                         {
-                                            <span class="text-muted">(@string.Join(", ", cves))</span>
+                                            <span class="text-muted mono">(@string.Join(", ", cves))</span>
                                         }
                                         @if (vulnerability.SourceSeverity is not null)
                                         {
@@ -201,6 +214,40 @@
                                             <span class="badge text-bg-secondary" title="Pronađeno ranijom proverom; poslednja provera ga nije potvrdila">ranije pronađeno</span>
                                         }
                                     </div>
+                                    var risk = Model.RiskFor(finding);
+                                    if (risk is not null)
+                                    {
+                                        @* Phase 4: every number is shown together with where it comes from. *@
+                                        <div class="risk-line">
+                                            @if (risk.Cvss.Score is double cvss)
+                                            {
+                                                <span title="Osnovni (base) CVSS skor izračunat zvaničnom FIRST formulom iz vektora: @finding.Vulnerability!.CvssVector">CVSS @cvss.ToString("0.0", CultureInfo.InvariantCulture) <span class="text-muted">(v@(risk.Cvss.Version), izračunato iz vektora)</span></span>
+                                            }
+                                            else
+                                            {
+                                                <span>CVSS: nepoznat <span class="text-muted">(@risk.Cvss.Problem)</span></span>
+                                            }
+                                            <span aria-hidden="true">·</span>
+                                            @if (risk.RiskScore is double score)
+                                            {
+                                                <span class="badge @DisplayText.BadgeClass(risk.Category!.Value)" title="Skor rizika = CVSS × faktor izloženosti">Rizik @score.ToString("0.0", CultureInfo.InvariantCulture) – @DisplayText.For(risk.Category!.Value)</span>
+                                            }
+                                            else
+                                            {
+                                                <span>Rizik: nije izračunat <span class="text-muted">(@risk.MissingScoreReason)</span></span>
+                                            }
+                                            <div>
+                                                <span class="badge @(risk.Exposure == ExposureStatus.Estimated ? "text-bg-light border" : "text-bg-secondary")">@DisplayText.For(risk.Exposure)</span>
+                                                <span class="text-muted">
+                                                    @risk.ExposureReason
+                                                    @if (risk.ExposureFactor is double factor)
+                                                    {
+                                                        @:Faktor @factor.ToString("0.00", CultureInfo.InvariantCulture).
+                                                    }
+                                                </span>
+                                            </div>
+                                        </div>
+                                    }
                                 }
                             </td>
                         </tr>
@@ -208,11 +255,28 @@
                 </tbody>
             </table>
         </div>
+
+        @if (paging.TotalPages > 1)
+        {
+            <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Stranice liste komponenti">
+                @if (paging.HasPrevious)
+                {
+                    <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@run.Id" asp-route-page="1">Prva</a>
+                    <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@run.Id" asp-route-page="@(paging.Page - 1)" rel="prev">Prethodna</a>
+                }
+                <span class="small" aria-current="page">Stranica <strong>@paging.Page</strong> od @paging.TotalPages</span>
+                @if (paging.HasNext)
+                {
+                    <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@run.Id" asp-route-page="@(paging.Page + 1)" rel="next">Sledeća</a>
+                    <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@run.Id" asp-route-page="@paging.TotalPages">Poslednja</a>
+                }
+            </nav>
+        }
     }
 </div>
 
 <div class="mt-3">
-    <a class="btn btn-primary btn-sm" asp-controller="Components" asp-action="Index" asp-route-runId="@Model.Id">Prikaži graf zavisnosti</a>
+    <a class="btn btn-primary btn-sm" asp-controller="Components" asp-action="Index" asp-route-runId="@run.Id">Prikaži graf zavisnosti</a>
     <a class="btn btn-outline-secondary btn-sm" asp-controller="Sbom" asp-action="Upload">Otpremi drugi SBOM</a>
     <a class="btn btn-outline-secondary btn-sm" asp-controller="Projects" asp-action="Index">Svi projekti</a>
 </div>

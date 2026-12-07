@@ -1,0 +1,218 @@
+@model VulnerabilityDetailsViewModel
+@using System.Globalization
+@using DependencySecurityAnalyzer.Web.Services.Risk
+@{
+    var group = Model.Group;
+    var title = group.CveIds.Count > 0 ? string.Join(", ", group.CveIds) : group.Primary.OsvId;
+    ViewData["Title"] = "Detalji ranjivosti";
+    ViewData["Subtitle"] = "Izvorni OSV podaci, CVSS, procenjeni rizik i ručna verifikacija, svaki u svom delu.";
+    var verifyMessage = TempData["VerifyMessage"] as string;
+    var verifyError = TempData["VerifyError"] as string;
+    var errorFindingId = TempData["VerifyErrorFindingId"] as int?;
+    var noteDraft = TempData["VerifyNoteDraft"] as string;
+    string Score(double? value) => value is double v ? v.ToString("0.0", CultureInfo.InvariantCulture) : "—";
+}
+
+<div class="mb-3">
+    <a class="btn btn-ghost btn-sm" asp-action="Index" asp-route-runId="@Model.Run.Id">← Sve ranjivosti uvoza #@Model.Run.Id</a>
+</div>
+
+<h2 class="h5 value-break mono mb-1">@title</h2>
+<p class="small text-muted">Uvoz #@Model.Run.Id · @Model.Run.ProjectName · @(Model.Run.SbomFileName ?? "—")</p>
+
+@if (verifyMessage is not null)
+{
+    <div class="alert alert-success small" role="status">@verifyMessage</div>
+}
+@if (verifyError is not null)
+{
+    <div class="alert alert-danger small" role="alert">@verifyError</div>
+}
+
+<section class="panel mb-3" aria-labelledby="recordsHeading">
+    <div class="panel-head">
+        <h3 class="panel-title" id="recordsHeading">Izvorni OSV zapisi (@group.Records.Count)</h3>
+        <span class="badge tone-outline">OSV podaci, nepromenjeni</span>
+    </div>
+    @if (group.Records.Count > 1)
+    {
+        <p class="small text-muted">Zapisi su prikazani zajedno jer imaju potpuno isti skup CVE identifikatora (@string.Join(", ", group.CveIds)). Nisu spojeni: svaki zadržava svoj ID, opis, CVSS vektor i izvor.</p>
+    }
+    @foreach (var record in group.Records)
+    {
+        var cvss = CvssCalculator.Calculate(record.CvssVector);
+        <div class="osv-record @(record.Id == Model.SelectedVulnerabilityId ? "vuln-record-selected" : "")">
+            <div class="fw-semibold value-break">
+                <a class="mono" href="https://osv.dev/vulnerability/@Uri.EscapeDataString(record.OsvId)" target="_blank" rel="noopener noreferrer">@record.OsvId</a>
+                @if (record.SourceSeverity is not null)
+                {
+                    <span class="badge text-bg-light border" title="Ozbiljnost prema izvornoj bazi (nije CVSS skor)">@record.SourceSeverity</span>
+                }
+            </div>
+            @if (record.Aliases.Count > 0)
+            {
+                <div class="small text-muted value-break">Alijasi: <span class="mono">@string.Join(", ", record.Aliases)</span></div>
+            }
+            @if (record.Summary is not null)
+            {
+                <p class="small mb-1">@record.Summary</p>
+            }
+            <div class="small value-break">
+                @if (cvss.Score is double s)
+                {
+                    <span>CVSS @Score(s) (v@(cvss.Version), izračunato iz vektora)</span>
+                }
+                else
+                {
+                    <span>CVSS: nepoznat (@cvss.Problem)</span>
+                }
+                @if (record.CvssVector is not null)
+                {
+                    <div class="text-muted"><code>@record.CvssVector</code></div>
+                }
+            </div>
+            <div class="small text-muted">
+                Objavljeno: @(record.PublishedAt?.ToString("yyyy-MM-dd") ?? "—") ·
+                Izmenjeno: @(record.ModifiedAt?.ToString("yyyy-MM-dd") ?? "—") ·
+                Preuzeto sa OSV.dev: @record.RetrievedAt.ToString("yyyy-MM-dd HH:mm") UTC
+            </div>
+            @if (record.Details is not null)
+            {
+                <details class="small mt-1"><summary>Opis iz izvora</summary><div class="value-break" style="white-space: pre-wrap">@record.Details</div></details>
+            }
+            @if (record.References.Count > 0)
+            {
+                <details class="small mt-1"><summary>Reference (@record.References.Count)</summary>
+                    <ul class="mb-0">
+                        @foreach (var url in record.References)
+                        {
+                            <li class="value-break"><a href="@url" target="_blank" rel="noopener noreferrer">@url</a></li>
+                        }
+                    </ul>
+                </details>
+            }
+        </div>
+    }
+</section>
+
+<section aria-labelledby="findingsHeading">
+    <h3 class="panel-title mb-2" id="findingsHeading">Pogođene komponente (@group.ComponentCount)</h3>
+    @foreach (var row in group.Findings)
+    {
+        var finding = row.Finding;
+        <article class="panel mb-2" id="finding-@finding.Id">
+            <div class="fw-semibold value-break">@row.Component.Name <span class="mono">@(row.Component.Version ?? "")</span> <span class="text-muted small">· <span class="mono">@row.Vulnerability.OsvId</span></span></div>
+            <div class="small text-muted value-break"><code>@(row.Component.Purl ?? "—")</code></div>
+
+            <div class="row g-3 mt-1">
+                <div class="col-12 col-lg-7">
+                    <h4 class="section-label">Procena aplikacije (automatski)</h4>
+                    <dl class="small mb-3 vuln-dl">
+                        <dt>Rizik = CVSS × faktor izloženosti</dt>
+                        <dd>
+                            @if (row.Risk.RiskScore is double rs)
+                            {
+                                <span class="badge @DisplayText.BadgeClass(row.Risk.Category!.Value)">@Score(rs) – @DisplayText.For(row.Risk.Category!.Value)</span>
+                            }
+                            else
+                            {
+                                <span>nije izračunat (@row.Risk.MissingScoreReason)</span>
+                            }
+                        </dd>
+                        <dt>Procenjena izloženost</dt>
+                        <dd>
+                            <span class="badge @(row.Risk.Exposure == ExposureStatus.Estimated ? "text-bg-light border" : "text-bg-secondary")">@DisplayText.For(row.Risk.Exposure)</span>
+                            @row.Risk.ExposureReason
+                            @if (row.Risk.ExposureFactor is double factor)
+                            {
+                                @:Faktor @factor.ToString("0.00", CultureInfo.InvariantCulture).
+                            }
+                            <div class="text-muted">Procena iz deklarisanih zavisnosti; ne dokazuje da se ranjivi kod izvršava.</div>
+                        </dd>
+                        <dt>Putanja od korena</dt>
+                        <dd class="value-break">
+                            @if (row.ShortestPath.Count > 0)
+                            {
+                                <ol class="graph-path">
+                                    @foreach (var step in row.ShortestPath)
+                                    {
+                                        <li>@step</li>
+                                    }
+                                </ol>
+                            }
+                            else
+                            {
+                                <span>nepoznata (nema deklarisane putanje)</span>
+                            }
+                        </dd>
+                    </dl>
+
+                    <h4 class="section-label">Iz OSV podataka</h4>
+                    <dl class="small mb-0 vuln-dl">
+                        <dt>CVSS (izračunat iz OSV vektora)</dt>
+                        <dd class="tabular">@(row.Risk.Cvss.Score is double c ? $"{Score(c)}" : $"nepoznat ({row.Risk.Cvss.Problem})")</dd>
+                        <dt>Verzije sa ispravkom</dt>
+                        <dd class="value-break">
+                            @if (finding.FixedVersion is not null)
+                            {
+                                <span class="mono">@finding.FixedVersion</span>
+                                <div class="text-muted">Navedeno u OSV zapisu za ovaj paket. Ako ih ima više, odnose se na različite grane; aplikacija ne proverava koja važi za vašu verziju.</div>
+                            }
+                            else
+                            {
+                                <span class="text-muted">OSV podaci ne navode verziju sa ispravkom (ili provera nije ponovljena posle Faze 4A).</span>
+                            }
+                        </dd>
+                        <dt>OSV provera</dt>
+                        <dd>
+                            Prvi put: @(finding.FirstDetectedAt?.ToString("yyyy-MM-dd HH:mm") ?? "—") · poslednja potvrda: @(finding.LastConfirmedAt?.ToString("yyyy-MM-dd HH:mm") ?? "—") UTC
+                            @if (!row.ConfirmedByLatestCheck)
+                            {
+                                <span class="badge text-bg-secondary">ranije pronađeno</span>
+                            }
+                        </dd>
+                    </dl>
+                </div>
+                <div class="col-12 col-lg-5">
+                    <div class="verify-box">
+                    <h4 class="section-label">Ručna verifikacija (unosi korisnik)</h4>
+                    <p class="small mb-1">
+                        <span class="badge @DisplayText.BadgeClass(finding.VerificationStatus)">@DisplayText.For(finding.VerificationStatus)</span>
+                        @if (finding.VerifiedAt is not null)
+                        {
+                            <span class="text-muted">· @finding.VerifiedAt.Value.ToString("yyyy-MM-dd HH:mm") UTC</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">· još nije ručno pregledano</span>
+                        }
+                    </p>
+                    @if (finding.VerificationNote is not null)
+                    {
+                        <p class="small value-break" style="white-space: pre-wrap">@finding.VerificationNote</p>
+                    }
+                    <form method="post" asp-action="Verify" class="small">
+                        <input type="hidden" name="findingId" value="@finding.Id" />
+                        <input type="hidden" name="vulnerabilityId" value="@Model.SelectedVulnerabilityId" />
+                        <input type="hidden" name="runId" value="@Model.Run.Id" />
+                        <fieldset>
+                            <legend class="visually-hidden">Status verifikacije</legend>
+                            @foreach (var status in new[] { VerificationStatus.Unverified, VerificationStatus.Verified, VerificationStatus.Rejected })
+                            {
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="status" id="s-@finding.Id-@status" value="@status" checked="@(finding.VerificationStatus == status)" />
+                                    <label class="form-check-label" for="s-@finding.Id-@status">@(status switch { VerificationStatus.Verified => "Potvrđeno", VerificationStatus.Rejected => "Odbačeno", _ => "Neverifikovano" })</label>
+                                </div>
+                            }
+                        </fieldset>
+                        <label for="note-@finding.Id" class="form-label mt-1 mb-1">Obrazloženje (obavezno za potvrdu i odbacivanje)</label>
+                        <textarea id="note-@finding.Id" name="note" maxlength="2000" rows="2" class="form-control form-control-sm">@(errorFindingId == finding.Id ? noteDraft : finding.VerificationNote)</textarea>
+                        <button type="submit" class="btn btn-primary btn-sm mt-2">Sačuvaj verifikaciju</button>
+                    </form>
+                    <p class="small text-muted mt-2 mb-0">Ručni status ne menja OSV podatke ni izračunati rizik.</p>
+                    </div>
+                </div>
+            </div>
+        </article>
+    }
+</section>

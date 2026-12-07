@@ -1,5 +1,24 @@
 ﻿@{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    // Marks the active menu item for screen readers as well (aria-current), not only visually.
+    string? Current(string controller) => currentController == controller ? "page" : null;
+    var subtitle = ViewData["Subtitle"] as string;
+    // Small line icons (24x24, stroke = text colour). Decorative only: the link text carries the meaning.
+    Microsoft.AspNetCore.Html.HtmlString Icon(string shapes) =>
+        new($"<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">{shapes}</svg>");
+}
+@functions {
+    private static class Icons
+    {
+        public const string Dashboard = "<rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/>";
+        public const string Projects = "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>";
+        public const string Upload = "<path d=\"M12 15V4\"/><path d=\"m7 9 5-5 5 5\"/><path d=\"M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4\"/>";
+        public const string Components = "<path d=\"m12 3 9 5-9 5-9-5z\"/><path d=\"m3 13 9 5 9-5\"/>";
+        public const string Graph = "<circle cx=\"6\" cy=\"6\" r=\"2.5\"/><circle cx=\"18\" cy=\"8\" r=\"2.5\"/><circle cx=\"9\" cy=\"18\" r=\"2.5\"/><path d=\"M8.4 6.4l7.2 1.2M6.6 8.4l1.8 7.2M16.4 10l-5.8 6\"/>";
+        public const string Vulnerabilities = "<path d=\"M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z\"/><path d=\"M12 8v5\"/><path d=\"M12 16.5v.01\"/>";
+        public const string Recommendations = "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"m9 12 2 2 4-4\"/>";
+        public const string History = "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>";
+    }
 }
 <!DOCTYPE html>
 <html lang="sr-Latn" data-bs-theme="light">
@@ -11,6 +30,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+    <a class="skip-link" href="#mainContent">Preskoči na sadržaj</a>
     <div class="app-shell">
         <nav class="app-sidebar" id="appSidebar" aria-label="Glavna navigacija">
             <a class="app-brand" asp-controller="Home" asp-action="Index">
@@ -20,27 +40,33 @@
 
             <ul class="nav flex-column app-nav">
                 <li class="nav-item">
-                    <a class="nav-link @(currentController == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index">Kontrolna tabla</a>
+                    <a class="nav-link @(currentController == "Home" ? "active" : "")" aria-current="@Current("Home")" asp-controller="Home" asp-action="Index">@Icon(Icons.Dashboard)<span>Kontrolna tabla</span></a>
                 </li>
 
-                @* Pages below are planned for later development days. They are shown as disabled
-                   so the final structure is visible, but nothing fake is displayed. *@
                 <li class="app-nav-section">Analiza</li>
                 <li class="nav-item">
-                    <a class="nav-link @(currentController == "Projects" ? "active" : "")" asp-controller="Projects" asp-action="Index">Projekti</a>
+                    <a class="nav-link @(currentController == "Projects" ? "active" : "")" aria-current="@Current("Projects")" asp-controller="Projects" asp-action="Index">@Icon(Icons.Projects)<span>Projekti</span></a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link @(currentController == "Sbom" ? "active" : "")" asp-controller="Sbom" asp-action="Upload">Otpremanje SBOM-a</a>
+                    <a class="nav-link @(currentController == "Sbom" ? "active" : "")" aria-current="@Current("Sbom")" asp-controller="Sbom" asp-action="Upload">@Icon(Icons.Upload)<span>Otpremanje SBOM-a</span></a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link @(currentController == "Components" ? "active" : "")" asp-controller="Components" asp-action="Index">Komponente</a>
+                    <a class="nav-link @(currentController == "Components" ? "active" : "")" aria-current="@Current("Components")" asp-controller="Components" asp-action="Index">@Icon(Icons.Components)<span>Komponente</span></a>
                 </li>
-                <li class="nav-item"><span class="nav-link disabled">Graf zavisnosti <span class="badge-soon">uskoro</span></span></li>
+                <li class="nav-item">
+                    <a class="nav-link @(currentController == "Graph" ? "active" : "")" aria-current="@Current("Graph")" asp-controller="Graph" asp-action="Index">@Icon(Icons.Graph)<span>Graf zavisnosti</span></a>
+                </li>
 
                 <li class="app-nav-section">Bezbednost</li>
-                <li class="nav-item"><span class="nav-link disabled">Ranjivosti <span class="badge-soon">uskoro</span></span></li>
-                <li class="nav-item"><span class="nav-link disabled">Preporuke <span class="badge-soon">uskoro</span></span></li>
-                <li class="nav-item"><span class="nav-link disabled">Istorija analiza <span class="badge-soon">uskoro</span></span></li>
+                <li class="nav-item">
+                    <a class="nav-link @(currentController == "Vulnerabilities" ? "active" : "")" aria-current="@Current("Vulnerabilities")" asp-controller="Vulnerabilities" asp-action="Index">@Icon(Icons.Vulnerabilities)<span>Ranjivosti</span></a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(currentController == "Recommendations" ? "active" : "")" aria-current="@Current("Recommendations")" asp-controller="Recommendations" asp-action="Index">@Icon(Icons.Recommendations)<span>Preporuke</span></a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(currentController == "History" ? "active" : "")" aria-current="@Current("History")" asp-controller="History" asp-action="Index">@Icon(Icons.History)<span>Istorija analiza</span></a>
+                </li>
             </ul>
         </nav>
 
@@ -48,10 +74,24 @@
             <header class="app-topbar">
                 <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" id="sidebarToggle"
                         aria-controls="appSidebar" aria-expanded="false">Meni</button>
-                <h1 class="app-page-title">@ViewData["Title"]</h1>
+                <div class="app-topbar-titles">
+                    <h1 class="app-page-title">@ViewData["Title"]</h1>
+                    @if (!string.IsNullOrEmpty(subtitle))
+                    {
+                        <p class="app-page-subtitle">@subtitle</p>
+                    }
+                </div>
+                @if (currentController != "Sbom" || ViewContext.RouteData.Values["action"]?.ToString() != "Upload")
+                {
+                    <div class="app-topbar-actions">
+                        <a class="btn btn-primary btn-sm" asp-controller="Sbom" asp-action="Upload" aria-label="Otpremi SBOM">
+                            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4" /><path d="m7 9 5-5 5 5" /><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" /></svg><span class="btn-label">Otpremi SBOM</span>
+                        </a>
+                    </div>
+                }
             </header>
 
-            <main role="main" class="app-content">
+            <main role="main" class="app-content" id="mainContent" tabindex="-1">
                 @RenderBody()
             </main>
 

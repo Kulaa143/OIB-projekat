@@ -1,8 +1,12 @@
 using DependencySecurityAnalyzer.Web.Data;
 using DependencySecurityAnalyzer.Web.Services;
 using DependencySecurityAnalyzer.Web.Services.Graph;
+using DependencySecurityAnalyzer.Web.Services.History;
 using DependencySecurityAnalyzer.Web.Services.Osv;
+using DependencySecurityAnalyzer.Web.Services.Recommendations;
+using DependencySecurityAnalyzer.Web.Services.Risk;
 using DependencySecurityAnalyzer.Web.Services.Sbom;
+using DependencySecurityAnalyzer.Web.Services.Vulnerabilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -36,6 +40,20 @@ builder.Services.AddHttpClient<IOsvClient, OsvClient>((serviceProvider, http) =>
     http.Timeout = TimeSpan.FromSeconds(Math.Max(1, osv.TimeoutSeconds));
 });
 builder.Services.AddScoped<IVulnerabilityScanService, VulnerabilityScanService>();
+
+// Risk scoring factors ("RiskScoring" section). Invalid factors stop the application at startup
+// instead of silently producing wrong scores.
+builder.Services.AddOptions<RiskScoringOptions>()
+    .Bind(builder.Configuration.GetSection(RiskScoringOptions.SectionName))
+    .Validate(o => o.IsValid(), "RiskScoring factors must be greater than 0 and at most 1.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<IRiskScoringService, RiskScoringService>();
+
+// Vulnerabilities pages and manual verification (Phase 4A).
+builder.Services.AddScoped<IVulnerabilityReportService, VulnerabilityReportService>();
+builder.Services.AddScoped<IFindingVerificationService, FindingVerificationService>();
+builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+builder.Services.AddScoped<IAnalysisHistoryService, AnalysisHistoryService>();
 
 // Stateless helpers: one shared instance is enough.
 builder.Services.AddSingleton<ISbomFileValidator, SbomFileValidator>();

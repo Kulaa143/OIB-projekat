@@ -20,7 +20,7 @@ namespace DependencySecurityAnalyzer.Web.Services.Sbom;
 public class CycloneDxParser : ICycloneDxParser
 {
     /// <summary>CycloneDX versions this parser has been written and tested for.</summary>
-    public static readonly IReadOnlyList<string> SupportedSpecVersions = new[] { "1.4", "1.5", "1.6" };
+    public static readonly IReadOnlyList<string> SupportedSpecVersions = new[] { "1.4", "1.5", "1.6", "1.7" };
 
     private const int MaxJsonDepth = 64;
 

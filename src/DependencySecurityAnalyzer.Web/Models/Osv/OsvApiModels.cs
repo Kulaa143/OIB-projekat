@@ -99,6 +99,30 @@ public sealed class OsvAffectedDto
 
     [JsonPropertyName("severity")]
     public List<OsvSeverityDto>? Severity { get; set; }
+
+    /// <summary>Affected version ranges; their "fixed" events are the versions that contain a fix.</summary>
+    [JsonPropertyName("ranges")]
+    public List<OsvRangeDto>? Ranges { get; set; }
+}
+
+/// <summary>A version range: type "SEMVER", "ECOSYSTEM" or "GIT" (commit hashes) and its events.</summary>
+public sealed class OsvRangeDto
+{
+    [JsonPropertyName("type")]
+    public string? Type { get; set; }
+
+    [JsonPropertyName("events")]
+    public List<OsvEventDto>? Events { get; set; }
+}
+
+/// <summary>One range event. Only "fixed" is used by this application.</summary>
+public sealed class OsvEventDto
+{
+    [JsonPropertyName("introduced")]
+    public string? Introduced { get; set; }
+
+    [JsonPropertyName("fixed")]
+    public string? Fixed { get; set; }
 }
 
 public sealed class OsvReferenceDto

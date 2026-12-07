@@ -18,8 +18,9 @@ public class Finding
     public Vulnerability? Vulnerability { get; set; }
 
     /// <summary>
-    /// A fixed version taken from OSV data for this package, if OSV provides one.
-    /// Null means "no fixed version is known" — we never invent one.
+    /// Fixed version(s) taken from OSV data for this package ("affected[].ranges[].events[].fixed"),
+    /// e.g. "4.17.21" or "3.0.5, 4.17.21". Filled by the OSV check since Phase 4A
+    /// (see OsvVulnerabilityMapper.ReadFixedVersions). Null means "OSV lists no fixed version" — never invented.
     /// </summary>
     [StringLength(100)]
     public string? FixedVersion { get; set; }

@@ -1,6 +1,7 @@
 using DependencySecurityAnalyzer.Web.Models;
 using DependencySecurityAnalyzer.Web.Services;
 using DependencySecurityAnalyzer.Web.Services.Osv;
+using DependencySecurityAnalyzer.Web.Services.Risk;
 using DependencySecurityAnalyzer.Web.Services.Sbom;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -23,14 +24,16 @@ public class SbomController : Controller
     private readonly ISbomImportService _importService;
     private readonly IProjectService _projectService;
     private readonly IVulnerabilityScanService _scanService;
+    private readonly IRiskScoringService _riskScoring;
     private readonly SbomUploadOptions _options;
 
     public SbomController(ISbomImportService importService, IProjectService projectService,
-        IVulnerabilityScanService scanService, IOptions<SbomUploadOptions> options)
+        IVulnerabilityScanService scanService, IRiskScoringService riskScoring, IOptions<SbomUploadOptions> options)
     {
         _importService = importService;
         _projectService = projectService;
         _scanService = scanService;
+        _riskScoring = riskScoring;
         _options = options.Value;
     }
 
@@ -69,7 +72,7 @@ public class SbomController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken, int page = 1)
     {
         var run = await _projectService.GetAnalysisRunAsync(id, cancellationToken);
         if (run is null)
@@ -77,7 +80,9 @@ public class SbomController : Controller
             return NotFound();
         }
 
-        return View(run);
+        // Phase 3: the component table is paginated; an invalid page number is clamped, never an error.
+        // Phase 4: risk is scored on demand for the findings of the shown page only.
+        return View(ImportDetailsViewModel.Create(run, page, _riskScoring));
     }
 
     /// <summary>

@@ -89,6 +89,7 @@ public class CycloneDxParserTests
     [InlineData("1.4")]
     [InlineData("1.5")]
     [InlineData("1.6")]
+    [InlineData("1.7")]
     public void SupportedVersions_AreAccepted(string version)
     {
         var result = ParseJson($$"""{ "bomFormat": "CycloneDX", "specVersion": "{{version}}", "components": [] }""");

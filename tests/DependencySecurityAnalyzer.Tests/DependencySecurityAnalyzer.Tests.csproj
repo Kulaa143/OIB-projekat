@@ -24,6 +24,11 @@
     <None Include="..\..\Samples\*.json" LinkBase="Samples" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The application's stylesheet, so the design-token contrast tests read the real colours (Phase 2). -->
+  <ItemGroup>
+    <None Include="..\..\src\DependencySecurityAnalyzer.Web\wwwroot\css\site.css" Link="Ui\site.css" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\DependencySecurityAnalyzer.Web\DependencySecurityAnalyzer.Web.csproj" />
   </ItemGroup>

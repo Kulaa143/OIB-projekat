@@ -6,9 +6,9 @@ Aplikacija je jedan ASP.NET Core MVC projekat podeljen u slojeve (foldere). Svak
 
 | Sloj | Folder | Odgovornost | Primer |
 |---|---|---|---|
-| Kontroleri | `Controllers/` | Primaju HTTP zahtev, pozivaju servis i biraju prikaz. **Ne sadrže poslovnu logiku.** | `HomeController`, `SbomController`, `ProjectsController`, `ComponentsController` |
+| Kontroleri | `Controllers/` | Primaju HTTP zahtev, pozivaju servis i biraju prikaz. **Ne sadrže poslovnu logiku.** | `HomeController`, `SbomController`, `ProjectsController`, `ComponentsController`, `VulnerabilitiesController` |
 | Modeli | `Models/` | Opisuju podatke (entitete) i podatke za prikaz. | `Project`, `Finding`, `Sbom/ParsedSbom`, `Graph/DependencyGraphResult` |
-| Servisi | `Services/` | Logika aplikacije i bezbednosne analize. | `DashboardService`, `ProjectService`, `Services/Sbom/*`, `Services/Graph/*` |
+| Servisi | `Services/` | Logika aplikacije i bezbednosne analize. | `DashboardService`, `ProjectService`, `Services/Sbom/*`, `Services/Graph/*`, `Services/Osv/*`, `Services/Risk/*`, `Services/Vulnerabilities/*` |
 | Podaci | `Data/` | Pristup bazi (EF Core `DbContext`) i migracije. | `AppDbContext` |
 | Prikazi | `Views/` | HTML stranice (Razor + Bootstrap). | `Home/Index.cshtml` |
 
@@ -88,6 +88,80 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 **Primer iz stvarnog života:** `OsvPackageQueryBuilder` je službenik koji popunjava zahtev za proveru tačnim podacima („Maven, `com.fasterxml.jackson.core:jackson-databind`, 2.9.8“) i odbija da pošalje nepotpun zahtev. `OsvClient` je kurir koji nosi zahtev u spoljnu ustanovu i vraća odgovor ili izveštaj „nisam stigao“ (greška, timeout). `VulnerabilityScanService` je šef koji raspodeli posao kuririma, sakupi odgovore i zavede ih u arhivu.
 - Kontroler zavisi od **interfejsa** `IDashboardService`, ne od konkretne klase. To olakšava testiranje i zamenu implementacije (princip *Dependency Inversion* iz SOLID-a).
 
+### Servisi za skor rizika (Faza 4)
+
+| Klasa | Odgovornost | Komunicira sa |
+|---|---|---|
+| `CvssCalculator` (statička) | osnovni CVSS skor iz vektora (v3.1, v3.0, v2) po zvaničnim FIRST formulama; v4 i neispravan vektor daju „nepoznato“ uz razlog | — |
+| `RiskScoringOptions` | faktori izloženosti iz sekcije `RiskScoring` (1.00 / 0.85 / 0.70); `IsValid()` traži vrednosti u (0, 1] | `appsettings.json` |
+| `RiskScoringService` (singleton, `IRiskScoringService`) | procena izloženosti iz dubine, `RiskScore = CVSS × faktor`, kategorija; vraća `RiskAssessment` sa razlogom za svaku vrednost | `CvssCalculator`, `RiskScoringOptions` |
+| `ImportDetailsViewModel.Create(..., riskScoring)` | računa procene samo za nalaze sa prikazane stranice tabele | `IRiskScoringService` |
+| `DisplayText` | srpske oznake: „Procenjena izloženost“, „Nepoznata izloženost“, „Kritičan/Visok/Srednji/Nizak“ | — |
+
+**Registracija (`Program.cs`):** `AddOptions<RiskScoringOptions>().Bind(...).Validate(o => o.IsValid()).ValidateOnStart()`. Sa neispravnim faktorom aplikacija odbija da se pokrene. Servis je **singleton**, jer nema stanja i ne koristi bazu.
+
+**Zašto se skor računa pri prikazu, a ne čuva:** izvorni OSV podaci (`Vulnerability`) ostaju netaknuti, promena faktora važi odmah, a nije potrebna migracija. Polja `Finding.ExposureFactor` i `Finding.RiskScore` u bazi ostaju prazna.
+
+**Primer iz stvarnog života:** `CvssCalculator` je kalkulator koji iz oznaka na deklaraciji („mrežni napad, bez lozinke, potpun uticaj“) izračuna zvaničnu ocenu opasnosti. `RiskScoringService` je procenitelj koji tu ocenu umanji ako je opasna stvar „dublje u magacinu“ (tranzitivna zavisnost), a odbije da da broj ako ne zna gde se stvar nalazi.
+
+### Ranjivosti i ručna verifikacija (Faza 4A)
+
+| Klasa | Odgovornost | Komunicira sa |
+|---|---|---|
+| `VulnerabilityGrouping` (statička) | ključ grupe = skup CVE identifikatora zapisa; bez lančanja i bez poređenja teksta | — |
+| `VulnerabilityReportService` (scoped) | lista grupa jednog uvoza (filteri, sortiranje po riziku, paginacija) i detalji grupe; samo čita bazu | `AppDbContext`, `IRiskScoringService`, `IComponentGraphService` (lista uvoza, najkraća putanja) |
+| `FindingVerificationService` (scoped) | provera unosa i upis tri polja ručne verifikacije na `Finding` | `AppDbContext` |
+| `VulnerabilitiesController` | `Index` (GET sa filterima), `Details` (GET), `Verify` (POST, anti-forgery, Post/Redirect/Get) | oba servisa |
+| `Models/VulnerabilityReport.cs` | `VulnerabilityFilter`, `FindingReportRow`, `VulnerabilityGroupView`, view modeli stranica | — |
+| `OsvVulnerabilityMapper.ReadFixedVersions` | verzije sa ispravkom iz OSV opsega; poziva je `VulnerabilityScanService` | — |
+
+**Ponovna upotreba umesto dupliranja:** skor rizika se uzima iz postojećeg `IRiskScoringService`, a lista uvoza i putanje od korena iz postojećeg `IComponentGraphService`. Novih tabela i migracija nema: koriste se postojeća polja `Finding` (`FixedVersion`, `VerificationStatus`, `VerificationNote`, `VerifiedAt`).
+
+**Primer iz stvarnog života:** `VulnerabilityReportService` je arhivar koji složi prijave po broju predmeta (CVE). Dve prijave iz različitih izvora sa istim brojem predmeta stavi u istu fasciklu, ali ih ne prepisuje u jednu. `FindingVerificationService` je inspektor koji na fasciklu stavi svoju ocenu i potpis sa datumom, a originalne prijave ne dira.
+
+### Stranica Graf zavisnosti (Faza 5)
+
+| Deo | Odgovornost | Komunicira sa |
+|---|---|---|
+| `GraphController` | `Index` (stranica, izbor uvoza) i `Data` (JSON: graf + stanje ranjivosti po komponenti); bez poslovne logike | `IComponentGraphService`, `IVulnerabilityReportService` |
+| `VulnerabilityReportService.GetComponentSummariesAsync` | za svaku komponentu uvoza: stanje čvora, najveći rizik i CVSS, lista nalaza | postojeći `LoadRowsAsync` i `IRiskScoringService` |
+| `VulnerabilityReportService.DetermineState` (statička) | pravilo boje čvora (Algoritmi, 9.1) | — |
+| `Models/Graph/ComponentVulnerabilitySummary.cs` | `ComponentVulnerabilitySummary`, `GraphFindingView`, konstante `NodeVulnerabilityState` | — |
+| `wwwroot/js/graph-common.js` | zajednički JS za oba grafa: čitanje tokena boja, oznaka čvora, raspored po nivoima | koriste ga `components-graph.js` i `dependency-graph.js` |
+| `wwwroot/js/dependency-graph.js` | crtanje, filteri, pretraga, panel detalja | `/Graph/Data`, Cytoscape.js |
+
+**Ponovna upotreba umesto dupliranja:** nema novog servisa, nove biblioteke, nove tabele ni migracije. Kontroler koristi dva postojeća servisa (već registrovana u DI). Raspored čvorova je izdvojen iz `components-graph.js` u `graph-common.js`, pa postoji na jednom mestu. Graf na stranici Komponente ostaje nepromenjen.
+
+**Primer iz stvarnog života:** stranica je mapa gradskog vodovoda na kojoj su cevi (zavisnosti) iste kao na tehničkom crtežu (stranica Komponente), ali su ventili obojeni prema izveštaju inspekcije (rizik). Mapa ne tvrdi da kroz cev zaista teče voda; samo pokazuje gde je deklarisana veza.
+
+### Preporuke i Istorija analiza (Faza 5A)
+
+| Deo | Odgovornost | Komunicira sa |
+|---|---|---|
+| `RecommendationService` (scoped) | preporuke po komponenti, prioritet po riziku, filter „OSV navodi / ne navodi ispravku“, paginacija; samo čita | `IVulnerabilityReportService`, `IComponentGraphService`, `AppDbContext` (statusi provere) |
+| `RecommendationService.Build` (statička) | pravila iz Algoritmi, 10.2, za jednu komponentu | — |
+| `IVulnerabilityReportService.GetFindingRowsAsync` | izlaže postojeće učitavanje nalaza sa skorom rizika (ranije privatno), da se ne bi pisalo ponovo | — |
+| `AnalysisHistoryService` (scoped) | svi uvozi, najnoviji prvi, filter po projektu, brojevi i stanje OSV provere; samo čita | `AppDbContext` |
+| `AnalysisHistoryService.DetermineScanState` (statička) | pravila iz Algoritmi, 11 | — |
+| `RecommendationsController`, `HistoryController` | samo GET; bez poslovne logike | po jedan servis |
+| `Models/RecommendationReport.cs`, `Models/AnalysisHistory.cs` | view modeli, `RecommendationSource` (OSV / heuristika), `ScanState` | — |
+
+**Bez migracije:** svi potrebni podaci već postoje (`Finding.FixedVersion`, statusi provere komponenti, `VulnerabilityScanCompletedAt`, `HasDependencyData`). Stanje provere uvoza se izvodi, a ne čuva, pa ne može da se razlikuje od stvarnih statusa komponenti.
+
+**Primer iz stvarnog života:** Istorija analiza je knjiga dolazaka kod lekara: svaki pregled je poseban zapis sa datumom i nalazima, a stari zapisi se ne prepisuju. Preporuke su lekarov spisak terapija. Uz lek koji je proizvođač zvanično odobrio za tu bolest stoji „OSV podatak“. Uz savet tipa „proverite i drugi organ“ stoji „heuristički predlog“.
+
+### Kontrolna tabla posle redizajna
+
+| Deo | Odgovornost | Komunicira sa |
+|---|---|---|
+| `HomeController.Index` | sastavlja kontrolnu tablu; nema poslovne logike | `IDashboardService` (ukupni brojevi), `IAnalysisHistoryService` (poslednji uvozi i stanje provere), `IVulnerabilityReportService.GetFindingRowsAsync` (nalazi sa skorom rizika) |
+| `Models/RiskOverview.cs` (statičke funkcije `PickRun`, `From`, `ToBucket`, `ToDepthGroup`, `TopComponentsOf`) | prebrojava postojeće nalaze po CVSS kategoriji, procenjenom riziku, dubini i komponenti (Algoritmi, 12 i 14) | `VulnerabilityGrouping` (CVE grupe) |
+| `Views/Home/Index.cshtml` | od `RiskOverview` pravi JSON za grafikone (`<script type="application/json">`), legende i tabele sa istim podacima | — |
+| `wwwroot/js/dashboard-charts.js` (Faza 6) | samo crta grafikone (Chart.js); boje čita iz CSS tokena; ne računa ništa | Chart.js 4.6.3 |
+| `DashboardViewModel` | sve što stranica prikazuje | — |
+
+Nije dodat nov servis ni tabela. Ponovo su iskorišćeni postojeći servisi, a nova logika je samo brojanje, pa je testirana bez baze (`Reports/RiskOverviewTests.cs`).
+
 ## 3. Baza podataka (EF Core + SQLite)
 
 - **SQLite** je baza u jednom fajlu (`dependency-analyzer.db`) i ne zahteva instalaciju servera.
@@ -111,7 +185,7 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 | `Component` | Paket iz SBOM-a = **čvor grafa** | `BomRef` (stabilni identifikator), `Name`, `Version`, `Type`, `Ecosystem`, `Purl`, `IsRoot`, `Depth`; od Dana 4: `VulnerabilityCheckStatus`, `VulnerabilityCheckedAt`, `VulnerabilityCheckMessage` |
 | `Dependency` | **Grana grafa**: Parent zavisi od Child | `ParentComponentId`, `ChildComponentId` |
 | `Vulnerability` | Podaci iz OSV.dev, **ne menja ih ručna verifikacija** | `OsvId`, `Aliases` (CVE, GHSA…), `Summary`, `Details`, `CvssVector`, `CvssScore` (uvek `null` iz OSV-a, vidi Algoritmi), `SourceSeverity`, `References`, `PublishedAt`, `ModifiedAt`, `RetrievedAt` |
-| `Finding` | „Komponenta X ima ranjivost Y“ + naša analiza | od Dana 4: `FirstDetectedAt`, `LastConfirmedAt`; `ExposureStatus`, `ExposureFactor`, `RiskScore`, `VerificationStatus`, `VerificationNote`, `VerifiedAt` |
+| `Finding` | „Komponenta X ima ranjivost Y“ + naša analiza | od Dana 4: `FirstDetectedAt`, `LastConfirmedAt`; `VerificationStatus`, `VerificationNote`, `VerifiedAt`; `ExposureStatus`, `ExposureFactor`, `RiskScore` postoje, ali se od Faze 4 skor **računa pri prikazu** (`RiskScoringService`) i ne upisuje |
 
 ### Važne projektne odluke
 
@@ -144,7 +218,53 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 - Na malim ekranima bočni meni se otvara dugmetom **Meni** (`wwwroot/js/site.js`).
 - Razor automatski HTML-enkoduje sve izraze `@...`. To štiti od XSS napada kada budemo prikazivali opise ranjivosti iz OSV-a.
 - **Komponente** (Dan 3, `/Components`): izbor uvoza, 8 statističkih kartica, filteri, interaktivni graf (zoom, pomeranje, klik na čvor), panel detalja, lista ciklusa i upozorenja, tabela komponenti. Stranica ima stanje učitavanja i greške, a jasna napomena kaže da graf prikazuje *deklarisane* zavisnosti, a ne izvršavanje koda.
+- **Graf zavisnosti** (Faza 5, `/Graph`): isti graf kao na stranici Komponente, ali obojen prema riziku i statusu ranjivosti. Ima legendu koja je ujedno i filter, filter položaja, režim „Samo ranjive komponente i njihove putanje od korena“, pretragu i panel detalja sa povezanim ranjivostima. Stanja učitavanja i greške su prikazana; napomena kaže da boja pokazuje procenjeni rizik, a ne dokaz izvršavanja koda.
+- **Preporuke** (Faza 5A, `/Recommendations`): kartica po pogođenoj komponenti, poređane po riziku, sa preporukama označenim kao „OSV podatak“ ili „Heuristički predlog“ i listom nalaza sa linkovima na Detalje ranjivosti.
+- **Istorija analiza** (Faza 5A, `/History`): tabela svih uvoza (na mobilnom kartica po uvozu) sa datumom, projektom, brojevima i stanjem OSV provere; linkovi na Detalje uvoza, Ranjivosti i Preporuke.
+- **Chart.js 4.6.3** (MIT licenca, Faza 6) se služi lokalno iz `wwwroot/lib/chartjs/`, bez CDN-a, preuzet sa npm registra uz proveru SHA-512 integriteta (`SOURCE.txt`). Učitava se samo na kontrolnoj tabli i samo kada ima šta da se nacrta.
 - **Cytoscape.js 3.35.0** (MIT licenca) se služi **lokalno** iz `wwwroot/lib/cytoscape/`, bez CDN-a. Preuzet je sa zvaničnog npm registra, a SHA-512 integritet paketa je proveren pre upotrebe (`wwwroot/lib/cytoscape/SOURCE.txt`). Nema novih NuGet paketa.
+
+### Velike liste i paginacija (Faza 3)
+
+- **Zašto:** merenje je pokazalo da Detalji uvoza za 10.000 komponenti šalju 6,4 MB HTML-a i prave 100.000 DOM elemenata, pa svaki ponovni raspored traje ~0,75 s. Stranica Komponente je imala isti problem u tabeli (vidi `Testiranje.md`, Faza 3).
+- **Detalji uvoza:**
+  - `SbomController.Details(id, page)` pravi `ImportDetailsViewModel` (`Models/ImportDetailsViewModel.cs`), a računanje stranica radi `Models/PageInfo.cs`;
+  - kontroler ne sadrži logiku stranica, samo prosleđuje broj stranice;
+  - zbir provere ranjivosti se i dalje računa iz svih komponenti, pa ne zavisi od prikazane stranice;
+  - jedna stranica ima 100 redova.
+- **Komponente:** `components-graph.js` pravi red tabele tek kada treba da se prikaže (`getRow`) i prikazuje najviše 200 redova koji odgovaraju filterima, uz dugme „Prikaži još“. Podaci, filteri, statistika i graf su nepromenjeni.
+- **Primer iz stvarnog života:** kao telefonski imenik. Ceo imenik postoji, ali se lista strana po strana, a ne sve odjednom.
+- **Nije menjano:** servisi, upiti, baza i arhitektura. Nema novih biblioteka.
+
+### Dizajn sistem i pristupačnost (Faza 2)
+
+- **Dizajn tokeni:** sve boje interfejsa definisane su jednom, kao CSS promenljive u `:root` bloku fajla `wwwroot/css/site.css` (npr. `--app-text`, `--app-sidebar-muted`, `--pos-direct`, `--graph-edge`). Stilovi koriste samo te promenljive.
+  - **Primer iz stvarnog života:** kao paleta boja koju ceo tim koristi umesto da svako meša svoju nijansu.
+- **Jedan izvor boja za graf:** `components-graph.js` više nema svoje boje. Čita ih iz CSS tokena (`getComputedStyle`), pa se legenda, statističke kartice i čvorovi grafa uvek slažu. Vrednost u JS-u je samo rezervna, za slučaj da se stylesheet ne učita.
+- **Kontrast (WCAG 2.1 AA):** tekst mora imati odnos najmanje 4.5 : 1 prema pozadini. Grafički elementi koji nose značenje (čvorovi, grane, obris fokusa, oznaka izabranog čvora) moraju imati najmanje 3 : 1. Ispravljene su 4 boje koje nisu zadovoljavale ovaj zahtev (vidi `Testiranje.md`, Faza 2). Test `Ui/DesignTokenContrastTests.cs` čita tokene iz pravog `site.css` i računa kontrast po WCAG formuli.
+- **Tastatura:**
+  - link „Preskoči na sadržaj“ je prvi element na stranici i vidi se tek kada dobije fokus;
+  - svi linkovi, dugmad i redovi tabele imaju vidljiv obris fokusa (`:focus-visible`), od redizajna teal na svetloj i svetli teal na tamnoj pozadini;
+  - aktivna stavka menija ima `aria-current="page"`, a stavke „uskoro“ imaju `aria-disabled="true"`.
+- **Duge vrednosti:** verzije, PURL i `bom-ref` mogu biti dugi stringovi bez razmaka (npr. Syft digest od 78 znakova). Pravilo `overflow-wrap: anywhere` važi za `dd` u panelima i za klasu `value-break`, pa se takve vrednosti prelamaju unutar kartice. U tabelama je ćelija široka 7–18 rem, pa se kratke verzije ne lome.
+- **Smanjeno kretanje:** ako korisnik u operativnom sistemu uključi „smanji animacije“ (`prefers-reduced-motion`), animacije se isključuju (npr. klizanje menija).
+- **Šta se nije menjalo:** kontroleri, servisi, modeli i baza. Nema nove teme (dark/light režim je van plana), novih biblioteka ni promene rasporeda stranica.
+
+### Vizuelni redizajn (2026-12-07)
+
+- **Stil:** „Technical / Professional“: tamni meni, svetla pozadina, bele površine, jedan sans-serif font sistema, monospace samo za identifikatore (PURL, CVE, OSV ID, verzije).
+- **Uloge boja:**
+  - **teal** (`--app-primary` `#0b7d74` na svetlom, `--app-accent` `#3fd1c2` na tamnom meniju) je samo za akcije, aktivnu stavku menija, fokus, izbor i aktivne filtere;
+  - **ozbiljnost** (`--risk-*`, `--sev-*`): Critical tamnocrvena, High narandžastocrvena, Medium ćilibar, Low zelena, nepoznato/bez skora siva;
+  - teal se nikad ne koristi kao boja ozbiljnosti (to proverava test).
+- **Zajedničke klase** u `site.css`:
+  - `panel`, `panel-head`, `panel-title`, `filter-bar`, `filter-chip`, `metric-strip`;
+  - `tone-*` bedževi; `DisplayText.BadgeClass` vraća `tone-*` umesto Bootstrap boja;
+  - `empty-state`, `btn-ghost`, `mono`.
+  - Bootstrap komponente (dugmad, forme, tabele, alert, paginacija) su prilagođene preko Bootstrap CSS promenljivih, bez menjanja Bootstrap fajlova.
+- **Layout:** SVG ikonice u meniju (dekorativne, `aria-hidden`), opcioni podnaslov stranice (`ViewData["Subtitle"]`), dugme „Otpremi SBOM“ u gornjoj traci.
+- **Grafovi (Cytoscape):** iste boje iz tokena; izabrani čvor ima teal obrub i senku; na stranici Graf zavisnosti istaknuta je putanja od korena (Algoritmi, 13). Oblik i ivica čvora nose značenje zajedno sa bojom: romb za nepoznat status, obrub za „bez poznatih ranjivosti“, isprekidana ivica za odbačene nalaze, tačkasta za nepoznatu dubinu.
+- **Nije menjano:** algoritmi, API, baza, migracije, biblioteke. Nema CDN-a ni nove teme.
 
 ## 5. Bezbednosne mere (trenutno stanje)
 
@@ -192,3 +312,54 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 | CSRF na pokretanje provere | `[ValidateAntiForgeryToken]` na POST akciji |
 | Curenje podataka u logove | telo OSV odgovora se ne loguje; loguju se samo paket, status i vrsta greške |
 | Delimičan upis | sve promene jedne provere se čuvaju jednim `SaveChanges` (sve ili ništa) |
+
+### Skor rizika (Faza 4)
+
+| Pretnja / rizik | Zaštita |
+|---|---|
+| Izmišljen CVSS broj | broj se računa samo iz ispravnog v3.0/v3.1/v2 vektora po zvaničnoj formuli; v4, neispravan ili nepostojeći vektor → „CVSS: nepoznat“ |
+| Mešanje izvornih i izračunatih podataka | izračunati skor se ne upisuje u `Vulnerability.CvssScore` (ostaje `null`); u interfejsu piše „izračunato iz vektora“, a vektor se vidi u opisu |
+| Procena predstavljena kao dokaz | oznake „Procenjena izloženost“ i „Nepoznata izloženost“; nigde se ne tvrdi da je ranjivi kod dostupan ili izvršen |
+| Pogrešna konfiguracija faktora | `ValidateOnStart`: faktor mora biti u (0, 1], inače aplikacija ne startuje |
+| XSS kroz vektor iz OSV-a | vektor se prikazuje u `title` atributu preko Razor-a (HTML-enkodovano) |
+
+### Ranjivosti i ručna verifikacija (Faza 4A)
+
+| Pretnja / rizik | Zaštita |
+|---|---|
+| CSRF na verifikaciju | `[ValidateAntiForgeryToken]` na `Verify` |
+| XSS kroz obrazloženje ili OSV tekst | sve se prikazuje preko Razor-a (HTML-enkodovano); provereno u browseru sa `<script>` u obrazloženju |
+| Otvoreno preusmeravanje | posle POST-a adresa se pravi samo od celobrojnih vrednosti (`Url.Action` + `#finding-{id}`) |
+| Prevelik ili prazan unos | obrazloženje do 2000 znakova, obavezno za potvrdu i odbacivanje; nepoznat status se odbija |
+| Izmena izvornih OSV podataka | servis menja samo tri polja verifikacije; testovi to proveravaju |
+| Pogrešno spajanje različitih ranjivosti | grupisanje samo po potpuno istom CVE skupu, bez lančanja i bez poređenja teksta |
+| Neispravni parametri u adresi | nepoznate vrednosti filtera se ignorišu; pretraga je ograničena na 100 znakova; nepostojeći uvoz ili zapis daje 404 |
+
+### Graf zavisnosti (Faza 5)
+
+| Pretnja / rizik | Zaštita |
+|---|---|
+| XSS kroz naziv paketa, PURL ili OSV tekst | panel i pretraga koriste samo `textContent`; oznake čvorova Cytoscape crta na canvasu |
+| Neispravan link ka ranjivosti | adresa se pravi od `Url.Action` i celobrojnih ID-jeva (uz `encodeURIComponent`) |
+| Preopterećenje browsera | crta se samo filtrirani deo grafa; iznad 1500 čvorova samo na zahtev |
+| Lažna sigurnost („zeleno“) | zeleno samo kada je OSV provera uspela bez nalaza; sve ostalo je „Status nepoznat“ |
+| Nepostojeći uvoz | `/Graph?runId=…` i `/Graph/Data?runId=…` daju 404 |
+
+### Preporuke i Istorija analiza (Faza 5A)
+
+| Pretnja / rizik | Zaštita |
+|---|---|
+| Izmišljena „bezbedna“ verzija | prikazuje se samo `FixedVersion` iz OSV-a, tačno kako je sačuvana; testovi proveravaju da bez nje nema preporuke „Ažurirajte“ |
+| Lažna sigurnost | upozorenje o nepotpunoj listi; „nepoznato“ umesto 0 kod neuspele provere i starih uvoza |
+| Izmena istorije | oba servisa samo čitaju (`AsNoTracking`); testovi proveravaju da nema promena |
+| XSS kroz nazive i OSV tekst | sve se prikazuje preko Razor-a (HTML-enkodovano) |
+| Neispravni parametri | nepoznate vrednosti filtera se ignorišu, stranica se ograničava; nepostojeći uvoz na stranici Preporuke daje 404 |
+
+### Grafikoni na kontrolnoj tabli (Faza 6)
+
+| Pretnja / rizik | Zaštita |
+|---|---|
+| XSS kroz ime paketa | podaci idu kao JSON u `<script type="application/json">`; `System.Text.Json` po podrazumevanim pravilima kodira `<`, `>` i `&`, pa ime ne može da zatvori `<script>`. Chart.js crta tekst na canvasu (nije HTML); `aria-label`, legende i tabele prolaze kroz Razor (HTML-enkodovano) |
+| Podmetnuta biblioteka | Chart.js je lokalan, iz zvaničnog npm paketa sa proverenim SHA-512 integritetom; nema CDN-a |
+| Obmanjujući prikaz | JS ne računa rizik; „nepoznato“ je posebna siva kategorija, nikad 0; neuspela provera se ne prikazuje kao „nema ranjivosti“; trend kroz istoriju namerno nije prikazan |
+| Neispravan link sa trake | adresa se pravi na serveru (`Url.Action`) i sadrži samo celobrojne ID-jeve (`runId`, `componentId`); kontroler odbacuje `componentId ≤ 0`, a ID iz drugog uvoza ne daje nalaze |

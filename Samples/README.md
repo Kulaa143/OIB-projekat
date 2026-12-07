@@ -14,6 +14,19 @@ Ovi fajlovi su **demo podaci** za ručno testiranje i za automatske testove. Ne 
 | `not-cyclonedx.json` | ispravan JSON, ali `package.json`, a ne SBOM | **odbijeno** |
 | `graph-complex.json` | graf zavisnosti sa svim posebnim slučajevima (Dan 3), vidi tabelu ispod | uspeh, 11 komponenti + koren, 11 veza, upozorenja |
 | `invalid-dependencies.json` | `dependsOn` je string umesto niza | **odbijeno** |
+| `syft-go-module-1.7.json` | **stvarni Syft izlaz** (CycloneDX 1.7): koren je fajl `go.mod`, 1 Go paket, bez sekcije `dependencies` | uspeh, 1 komponenta + koren, upozorenje, dubina nepoznata |
+| `syft-os-packages-1.7.json` | **stvarni Syft izlaz** (CycloneDX 1.7): 6 OS paketa (deb, rpm, apk, alpm), bez sekcije `dependencies` | uspeh, 6 komponenti + koren, upozorenje, dubina nepoznata, ekosistem nepoznat |
+
+## Primeri iz alata Syft (treća strana)
+
+Dva `syft-*` fajla su **neizmenjene kopije** test fajlova iz projekta [Syft](https://github.com/anchore/syft) (Copyright (c) Anchore, Inc.), koji je objavljen pod licencom **Apache License 2.0**. Originalna licenca i copyright fajl su kopirani bez izmena u [`third-party/syft/`](third-party/syft/) (`LICENSE`, `COPYRIGHT`). Syft projekat nema `NOTICE` fajl, pa ga ni mi ne dodajemo.
+
+| Fajl u projektu | Originalna putanja u Syft repozitorijumu | Izmena |
+|---|---|---|
+| `syft-go-module-1.7.json` | `syft/format/cyclonedxjson/testdata/identify/1.7.json` | nema (samo novo ime fajla) |
+| `syft-os-packages-1.7.json` | `syft/format/cyclonedxjson/testdata/snapshot/TestCycloneDxSourcePackageEncoder.golden` | nema (samo novo ime i ekstenzija `.json`) |
+
+Izvor je ZIP arhiva grane `main` Syft repozitorijuma (preuzeo korisnik). Tačan commit nije poznat, jer ga arhiva ne navodi. Sadržaj je upoređen bajt po bajt sa originalom (`cmp`). Ovi fajlovi su test podaci: sadrže prave nazive paketa, ali **ne sadrže podatke o ranjivostima**. Delovi kao što su `bom-ref` `redacted` i digest u verziji korena potiču iz samog Syft testa.
 
 ## Očekivani graf za `graph-complex.json` (Dan 3)
 

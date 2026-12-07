@@ -55,7 +55,7 @@ Neke OSV ranjivosti nemaju CVSS. Izmišljanje broja bi dalo lažnu sliku rizika,
 ## Uvoz SBOM-a (Dan 2)
 
 **Šta je SBOM i zašto CycloneDX?**
-SBOM je spisak svih softverskih komponenti (paketa i verzija) od kojih je aplikacija sastavljena. CycloneDX je otvoren standard (OWASP) za takav spisak; podržavamo JSON verzije 1.4, 1.5 i 1.6.
+SBOM je spisak svih softverskih komponenti (paketa i verzija) od kojih je aplikacija sastavljena. CycloneDX je otvoren standard (OWASP) za takav spisak; podržavamo JSON verzije 1.4, 1.5, 1.6 i 1.7.
 
 **Kako se proverava fajl? Kojim redom?**
 1. Ime projekta je obavezno. 2. Fajl mora postojati, ne sme biti prazan, mora biti ≤ 5 MB i imati ekstenziju `.json`. Ovo se proverava *pre* čitanja sadržaja. 3. Sadržaj mora biti ispravan JSON. 4. `bomFormat` mora biti `"CycloneDX"`. 5. `specVersion` mora biti podržan. 6. Svaka komponenta mora biti objekat sa poljem `name`.
@@ -86,6 +86,18 @@ Jer analiza (graf, ranjivosti, rizik) još nije urađena. Status `Completed` bi 
 
 **Kako je zaštićen prikaz teksta iz OSV-a?**
 Razor automatski HTML-enkoduje svaki `@izraz`, pa se eventualni `<script>` u opisu prikazuje kao običan tekst (zaštita od XSS-a).
+
+**Šta je Syft i zašto nije deo aplikacije? (Faza 1)**
+Syft (Anchore, Apache-2.0) je alat koji *pravi* SBOM: pregleda folder, fajl ili kontejnersku sliku i ispiše spisak paketa. Naša aplikacija SBOM *analizira*. Syft je opcion korak koji korisnik pokreće sam, van aplikacije. Aplikacija ga ne pokreće i ne zavisi od njega, pa nema dodatnog izvršnog fajla ni dodatnog rizika. Pošto Syft podrazumevano pravi CycloneDX 1.7, dodali smo podršku za tu verziju.
+
+**Kako znate da je 1.7 kompatibilna sa onim što parser čita?**
+Uporedili smo zvanične JSON šeme 1.4, 1.5, 1.6 i 1.7 za tačno ona polja koja parser koristi (`bomFormat`, `specVersion`, `metadata.component`, `name`, `version`, `type`, `purl`, `bom-ref`, `components`, `dependencies.ref`, `dependsOn`). Ta polja imaju isti tip i značenje u sve četiri verzije. Razlike (nove vrednosti za `type`, polje `provides`) parser ne koristi. Pored toga, testovi koriste dva neizmenjena SBOM-a koja je napravio sam Syft. Nismo radili punu validaciju prema šemi, i to otvoreno navodimo.
+
+**Šta se desi sa Syft SBOM-om bez sekcije `dependencies`?**
+Uvozi se, ali dobija upozorenje i oznaku „dubina je nepoznata“. Ne izmišljamo veze, a ne pretpostavljamo ni da su sve komponente direktne. Svaka komponenta je prikazana kao izolovana, a izloženost joj je nepoznata. To potvrđuju testovi nad stvarnim Syft primerima: 0 veza i `Depth = null`.
+
+**Zašto se za Debian/Alpine pakete ne proveravaju ranjivosti?**
+OSV za sistemske pakete traži ekosistem sa verzijom distribucije (npr. `Debian:12`). Ne želimo da ga nagađamo, pa takvi paketi dobijaju status „Upit nije moguće formirati“. To ne znači da su bezbedni. Ovo je dokumentovano ograničenje.
 
 ## Graf zavisnosti (Dan 3)
 
@@ -143,6 +155,40 @@ Cytoscape crta tekst na canvas-u, a ne kao HTML. Panel detalja i tabela koriste 
 **Odakle je Cytoscape.js i kako znate da nije izmenjen?**
 Preuzet je sa zvaničnog npm registra (verzija 3.35.0, MIT licenca). SHA-512 heš paketa je upoređen sa vrednošću `integrity` iz registra. Služi se lokalno, bez CDN-a, pa aplikacija radi i bez interneta.
 
+## Performanse (Faza 3)
+
+**Kako ste merili performanse?**
+Na posebnoj, privremenoj bazi, sa sintetičkim SBOM fajlovima od 1.000, 5.000 i 10.000 komponenti (10.000 je najveći dozvoljeni broj). Aplikacija je radila u `Release` režimu. Merili smo vreme uvoza, veličinu i vreme učitavanja stranica, broj DOM elemenata, vreme ponovnog rasporeda stranice i memoriju procesa servera. Prava lokalna baza nije dirana, što smo potvrdili heševima fajlova.
+
+**Šta ste optimizovali i zašto baš to?**
+Samo ono što je merenje pokazalo kao problem: stranica Detalji uvoza za 10.000 komponenti imala je 6,4 MB HTML-a i 100.000 DOM elemenata, a svaka promena veličine prozora zamrzavala ju je na ~0,75 s. Uveli smo paginaciju (100 redova) i sada stranica ima 72 KB i 1.113 elemenata, a ponovni raspored traje 7 ms. U tabeli na stranici Komponente uveli smo „Prikaži još“ (200 redova): 90.216 → 2.017 elemenata, 1.123 → 13 ms.
+
+**Zašto niste ubrzali uvoz od ~5 s?**
+To je jednokratna radnja za najveći dozvoljeni SBOM, sa indikatorom učitavanja, i nije pravi problem za korisnika. Optimizacija bez dokazanog problema samo komplikuje kod.
+
+**Da li paginacija menja brojeve u zbiru?**
+Ne. Zbir (koliko komponenti ima ranjivosti, koliko provera nije uspelo) računa se iz svih komponenti, a samo tabela prikazuje jednu stranicu. To proverava test.
+
+**Šta ako neko u adresu upiše `?page=-5` ili `?page=abc`?**
+Dobija ispravnu stranicu (prvu ili poslednju), a ne grešku. Broj stranice se svodi u dozvoljeni opseg (`PageInfo.Create`).
+
+## Dizajn i pristupačnost (Faza 2)
+
+**Šta je WCAG kontrast i kako ste ga proverili?**
+WCAG 2.1 je standard pristupačnosti weba. Kontrast je odnos svetline teksta i pozadine, od 1 : 1 (ista boja) do 21 : 1 (crno na belom). Nivo AA traži najmanje 4.5 : 1 za tekst i 3 : 1 za grafičke elemente koji nose značenje (čvorovi grafa, grane, obris fokusa). Boje nismo procenjivali „od oka“: izmerili smo ih po WCAG formuli za relativnu svetlinu. Automatski test čita boje iz pravog `site.css`, pa build pada ako neko kasnije izabere preslabu boju.
+
+**Šta je bilo loše pre Faze 2?**
+Četiri boje: naslovi sekcija u meniju (3.75 : 1), izolovani čvorovi u grafu (2.5 : 1), grane grafa (1.5 : 1) i obris fokusa na tamnom meniju (1.3 : 1). Ostale boje su već zadovoljavale AA. Popravljene su tamnijim ili svetlijim nijansama iste palete, pa izgled aplikacije ostaje prepoznatljiv.
+
+**Zašto je važan vidljiv fokus?**
+Korisnik koji radi samo tastaturom (tasterom Tab) mora da vidi gde se nalazi. Zato svaki link, dugme i red tabele dobija jasan obris kada je fokusiran. Pomoću `:focus-visible` obris se ne pojavljuje pri kliku mišem.
+
+**Zašto boje grafa sada dolaze iz CSS-a?**
+Ranije su iste boje bile napisane i u CSS-u i u JavaScript-u, pa je postojao rizik da se razlikuju. Sada postoji jedan izvor (CSS tokeni), a test proverava njihov kontrast.
+
+**Kako ste rešili dugi Syft digest na telefonu?**
+Pravilom `overflow-wrap: anywhere`: dug string bez razmaka sme da se prelomi bilo gde, samo ako ne staje u red. Kratke vrednosti se ne lome.
+
 ## Provera ranjivosti preko OSV.dev (Dan 4)
 
 **Kako aplikacija pronalazi ranjivosti?**
@@ -182,3 +228,111 @@ Testovi koriste lažni `HttpMessageHandler` i lažni OSV klijent sa jasno sintet
 
 **Zašto kontrolna tabla kaže „OSV zapisi“, a ne „Ranjivosti“?**
 Jer broj prikazuje OSV ID-jeve, a ne jedinstvene probleme. Isti CVE može imati dva OSV zapisa, npr. jedan iz GitHub Advisory baze (`GHSA-…`) i jedan iz PyPI baze (`PYSEC-…`). U našoj bazi 83 OSV zapisa pokrivaju 79 različitih CVE-ova. Zapise ne spajamo, jer mogu imati različite opise, CVSS vektore i opsege verzija, a izvorne podatke ne menjamo. Grupisanje po CVE-u je predlog za stranicu Ranjivosti (Dan 6).
+
+## Skor rizika (Faza 4)
+
+**Kako računate rizik?** `RiskScore = CVSS × ExposureFactor`. Faktor zavisi od dubine zavisnosti: direktna 1.00, dubina 2 0.85, dubina 3 i više 0.70. Rezultat se zaokružuje na jednu decimalu i svrstava u kategoriju: Kritičan 9.0–10.0, Visok 7.0–8.9, Srednji 4.0–6.9, Nizak 0.1–3.9.
+
+**OSV ne daje CVSS broj, odakle vam on?** OSV daje CVSS **vektor**, a vektor u potpunosti određuje osnovni skor. Računamo ga zvaničnom FIRST formulom (v3.1, v3.0, v2), pa to je računanje, a ne pogađanje. U interfejsu piše „izračunato iz vektora“, a vektor se vidi u opisu. Tačnost je proverena testovima na poznatim ranjivostima (Log4Shell 10.0, Heartbleed 7.5, lodash 7.2) i na stvarnim OSV podacima.
+
+**Zašto ne računate CVSS v4?** v4 nema jednostavnu formulu: koristi tabele „makro-vektora“ i interpolaciju. Netačna implementacija bi dala izmišljen broj, pa v4 skor ostaje nepoznat.
+
+**Šta ako nema CVSS-a ili se ne zna dubina?** Nema broja. Prikazuje se „Rizik: nije izračunat“ uz tačan razlog. Specifikacija kaže da se broj ne izmišlja kada podatak nedostaje.
+
+**Da li „Procenjena izloženost“ znači da je ranjivi kod dostupan?** Ne. To je procena iz grafa zavisnosti: kraća putanja do paketa verovatno znači veću izloženost. Graf ne dokazuje da aplikacija poziva ranjivu funkciju. Zato nikad ne koristimo reč „dostupno“ ili „potvrđeno“.
+
+**Zašto se skor ne čuva u bazi?** Računanje je trivijalno brzo. Sačuvan skor bi zastareo kada se promene faktori. Ovako izvorni OSV podaci ostaju netaknuti, a nije potrebna migracija.
+
+**Kako se menjaju faktori?** U `appsettings.json`, sekcija `RiskScoring`. Neispravna vrednost (≤ 0, > 1) sprečava pokretanje aplikacije, da se ne bi tiho računali pogrešni skorovi.
+
+**Zašto računanje u `decimal` tipu?** U `double` tipu je 7.5 × 0.7 = 5.2499999…, pa bi zaokruživanje dalo 5.2 umesto 5.3. Test to proverava.
+
+## Ranjivosti i ručna verifikacija (Faza 4A)
+
+**Kako grupišete ranjivosti?** Po skupu CVE identifikatora. Dva OSV zapisa su u istoj grupi samo ako imaju **potpuno isti** skup CVE-a. Naslov, opis i paket se ne porede, jer sličan tekst ne znači isti problem. Zapisi se ne spajaju: oba ID-ja, opisa i izvora ostaju vidljiva.
+
+**Zašto ne spajate i zapise koji dele samo jedan CVE?** Zbog lančanja. Kada bi {CVE-1} i {CVE-1, CVE-2} bili ista grupa, a {CVE-1, CVE-2} i {CVE-2} takođe, sva tri zapisa bi završila u istoj grupi iako prvi i treći nemaju ništa zajedničko.
+
+**Kako se rangira grupa?** Po najvećem skoru rizika među njenim nalazima, zatim po CVSS-u. Grupe bez skora (nema CVSS-a ili je izloženost nepoznata) idu na kraj, ali se nikad ne sakrivaju.
+
+**Šta znači „Ručno verifikovano – potvrđeno“?** Korisnik je pregledao nalaz i potvrdio da je relevantan, uz obavezno obrazloženje. „Ručno odbačeno“ znači da ga smatra nerelevantnim, takođe uz obrazloženje. Čuvaju se status, obrazloženje i datum.
+
+**Da li verifikacija menja OSV podatke ili rizik?** Ne. Servis menja samo tri polja na nalazu, a testovi proveravaju da OSV zapis ostaje isti. Na stranici su „Automatski podaci“ i „Ručna verifikacija“ u odvojenim delovima.
+
+**Šta se dešava sa verifikacijom posle nove OSV provere?** Ostaje. Provera ne dira polja verifikacije i ne briše nalaze. Nalaz koji nova provera ne vrati dobija oznaku „ranije pronađeno“.
+
+**Odakle verzija sa ispravkom?** Iz OSV opsega pogođenih verzija (događaj `fixed`) za isti paket. Ako OSV navodi više verzija (za različite grane), prikazuju se sve uz napomenu da aplikacija ne bira koja važi za vašu verziju. Ako OSV ne navodi ispravku, to se jasno kaže; verzija se nikad ne izmišlja.
+
+## Graf zavisnosti (Faza 5)
+
+**Po čemu se ova stranica razlikuje od grafa na stranici Komponente?** Graf je isti (isti servis, isti raspored), ali boja čvora pokazuje rizik i status ranjivosti, a ne položaj. Stranica Komponente ostaje za pregled strukture i tabelu.
+
+**Kako se određuje boja čvora?** Po najvećem *skoru rizika* među nalazima koji nisu ručno odbačeni (Algoritmi, 9.1). Ako nijedan nalaz nema skor, čvor je ljubičast („rizik nije izračunat“). Zeleno je samo ako je OSV provera uspela i nije našla ništa.
+
+**Zašto „nepoznato“ nije zeleno?** Zato što neuspela ili nepokrenuta provera ne znači da ranjivosti nema. Bezbednosni alat koji prikaže zeleno kada ne zna daje lažnu sigurnost.
+
+**Da li crven čvor znači da se ranjivi kod izvršava?** Ne. Boja pokazuje *procenjeni* rizik iz CVSS-a i dubine deklarisane zavisnosti. Graf ne dokazuje da se ranjiva funkcija poziva; to proverava korisnik ručnom verifikacijom.
+
+**Šta se dešava sa ručno odbačenim nalazom?** Ne boji čvor, ali ostaje vidljiv u panelu detalja sa oznakom „Ručno odbačeno“. Ako su svi nalazi odbačeni, čvor je beo sa isprekidanim okvirom, da se ne bi pomešao sa „nema ranjivosti“.
+
+**Kako radi „Samo ranjive komponente i njihove putanje od korena“?** Za svaku ranjivu komponentu ide se naviše, uvek na roditelja koji je jedan nivo bliže korenu, dok se ne stigne do korena. Tako se vidi jedna najkraća putanja kojom je ranjivi paket uvučen u aplikaciju.
+
+**Kako stranica radi sa velikim grafom?** Browser crta samo čvorove koji prolaze filtere. Iznad 1500 čvorova graf se ne crta automatski, a kod velikog grafa je fokus na ranjive komponente uključen od početka. Sintetički graf od 2001 čvora nacrtan je na zahtev za oko 1,2 s.
+
+**Zašto nije dodata nova biblioteka ili novi servis?** Nisu bili potrebni. Graf daje postojeći `ComponentGraphService`, rizik postojeći `RiskScoringService`, a crta postojeći Cytoscape.js. Novo je samo pravilo boje i JS stranice.
+
+**Kako je stranica zaštićena od XSS-a?** Nazivi paketa i OSV tekst upisuju se samo preko `textContent`, a Cytoscape crta oznake na canvasu, pa se HTML iz SBOM-a nikad ne izvršava.
+
+## Preporuke i Istorija analiza (Faza 5A)
+
+**Odakle aplikacija zna na koju verziju treba ažurirati?** Iz OSV zapisa: događaj `fixed` u opsezima pogođenih verzija za isti paket. To je jedina preporuka označena kao „OSV podatak“. Ako OSV ne navodi ispravku, preporuke za ažuriranje nema.
+
+**Da li aplikacija tvrdi da je nova verzija bezbedna?** Ne. Kaže samo da je ta ranjivost ispravljena u navedenoj verziji prema OSV-u. Nova verzija može imati druge ranjivosti, pa preporuka kaže da se posle ažuriranja SBOM ponovo uveze i proveri.
+
+**Zašto ne računate jednu „najmanju bezbednu verziju“?** Zato što svaki ekosistem drugačije poredi verzije, a OSV često navodi više verzija za različite grane. Greška bi značila izmišljenu bezbednu verziju, što je zabranjeno. Zato se prikazuju verzije iz OSV-a, a izbor ostaje korisniku.
+
+**Šta je heuristički predlog?** Savet izveden iz grafa ili iz nedostajućih podataka, na primer „ispitajte direktnu zavisnost express preko koje je qs uvučen“. Nije potvrđen nijednim izvorom i zato ima drugačiju oznaku.
+
+**Kako se određuje prioritet?** Po najvećem skoru rizika aktivnih nalaza komponente, odnosno CVSS × faktor izloženosti. Komponente bez skora idu na kraj, ali se ne sakrivaju.
+
+**Šta se dešava sa ručno odbačenim nalazima?** Ne ulaze u preporuke, ali se prebrojavaju i prikazuju. Ako su svi nalazi komponente odbačeni, ona nema preporuku.
+
+**Kako Istorija analiza razlikuje uvoz, uspešnu, neuspelu i nepotpunu proveru?** Iz vremena završetka provere i statusa komponenti (Algoritmi, 11). Ništa novo se ne čuva u bazi. Zato nije bila potrebna migracija, a stanje ne može da se razlikuje od stvarnih statusa.
+
+**Kako se prikazuju stari uvozi?** Ono što tada nije postojalo prikazuje se kao nepoznato, a ne kao nula. Primeri: zavisnosti pre Dana 3, OSV provera pre Dana 4, broj ranjivosti posle neuspele provere.
+
+**Da li Istorija ili Preporuke menjaju podatke?** Ne. Oba servisa samo čitaju, a testovi proveravaju da nema promena.
+
+## Vizuelni redizajn (2026-12-07)
+
+**Zašto teal i zašto baš ta nijansa?** Teal je jedina akcentna boja i znači „akcija ili izbor“. Predloženi `#0F9D91` sa belim tekstom ima samo 3.4 : 1, a tekst traži 4.5 : 1. Zato je za dugmad i linkove uzet tamniji `#0b7d74` (5.0 : 1), a za tamni meni svetliji `#3fd1c2`. Sve parove proverava `DesignTokenContrastTests`.
+
+**Zašto teal nije i boja ozbiljnosti?** Da „izabrano“ i „opasno“ nikad ne izgledaju isto. Ozbiljnost ima svoju skalu (tamnocrvena, narandžastocrvena, ćilibar, zelena, siva), a test proverava da se skale ne preklapaju.
+
+**Da li su brojevi na kontrolnoj tabli izmišljeni ili procenjeni?** Ne. Svi brojevi se broje iz baze. Raspodela koristi iste kategorije kao ostatak aplikacije, za najnoviji uvoz sa uspešnom OSV proverom. CVSS ozbiljnost (OSV podatak) i procenjeni rizik (CVSS × faktor izloženosti) prikazani su odvojeno. Nalazi bez CVSS-a ili bez poznate dubine prikazani su kao „Bez CVSS-a“ ili „Nije izračunat“, a ne kao 0.
+
+**Zašto nema istorijskog trenda?** Uvozi su različiti SBOM-ovi, često različitih projekata, pa niz brojeva kroz vreme ne bi bio uporediv. Trend bi zato bio obmanjujuć.
+
+**Da li je dodat Chart.js ili neka druga biblioteka?** U redizajnu ne (trake su bile HTML/CSS). Chart.js je dodat u Fazi 6 (vidi ispod).
+
+**Šta znači teal putanja u grafu?** To je jedna najkraća *deklarisana* putanja od aplikacije do izabrane komponente, ista kao u panelu detalja. Pokazuje kako je paket uključen, a ne da se njegov kod izvršava.
+
+**Da li je redizajn menjao poslovnu logiku?** Ne. Algoritmi grafa, skor rizika, OSV integracija, baza i API su isti. Dodata je samo funkcija `RiskOverview` koja broji postojeće nalaze za kontrolnu tablu, i ona ima svoje testove.
+
+## Grafikoni (Faza 6)
+
+**Zašto Chart.js, a ne ECharts?** Chart.js je već bio u planu tehnologija, jedan je fajl od oko 222 KB i dovoljan je za trakaste grafikone. ECharts ima oko 1 MB i mnogo mogućnosti koje projektu ne trebaju (mape, 3D, složene toplotne mape). Dve biblioteke za istu stvar bi samo otežale održavanje.
+
+**Ko računa brojeve na grafikonima?** Server (`RiskOverview`). JavaScript dobija gotove brojeve kao JSON i samo ih crta. Zato je logika testirana xUnit testovima i ista je kao na ostalim stranicama.
+
+**Kako ste sprečili dvostruko brojanje?** Grafikon „Komponente sa najviše ranjivosti“ broji CVE grupe, pa se `GHSA` i `PYSEC` zapis istog CVE-a broje jednom. Test `Distributions_CountEveryFindingOnce` proverava da je zbir svakog grafikona jednak broju aktivnih nalaza.
+
+**Kako se prikazuje „nepoznato“?** Kao posebna siva, šuplja traka „Nije izračunat“, nikad kao 0 i nikad bojom ozbiljnosti. Ako OSV provera nije uspela, taj uvoz se ne prikazuje kao „nema ranjivosti“, nego se uzima poslednji uspešno provereni uvoz, a zaglavlje kaže koji je to uvoz.
+
+**Zašto je grafikon po dubini obojen CVSS-om?** Procenjeni rizik već sadrži dubinu, pa bi „rizik po dubini“ samo ponovio formulu. CVSS po dubini pokazuje da li su ozbiljni problemi u direktnim ili dubljim zavisnostima.
+
+**Zašto nema grafikona trenda?** Uvozi su različiti SBOM-ovi i projekti, nalazi čuvaju samo poslednju proveru, a OSV baza raste. Linija kroz vreme bi izgledala kao napredak ili pogoršanje, a to ne bi bila istina.
+
+**Da li su grafikoni pristupačni?** Svaki ima `aria-label` sa brojevima, HTML legendu sa brojevima i tabelu sa istim podacima. Nema animacija.
+
+**Kako klik na komponentu u grafikonu bira nalaze?** Po celobrojnom ID-ju komponente (`componentId`) unutar izabranog uvoza, a ne pretragom po imenu. Pretraga bi pogađala i opise drugih ranjivosti, pa bi mogla da prikaže i druge pakete. Testovi proveravaju da filter vraća samo nalaze te komponente.

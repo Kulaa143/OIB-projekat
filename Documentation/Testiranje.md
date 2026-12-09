@@ -6,24 +6,24 @@
 dotnet test
 ```
 
-## Pregled testova (stanje posle Faze 6.5, 2026-12-07)
+## Pregled testova (stanje posle Faze 8, 2026-12-09)
 
-Ukupno **552 testa**, svi prolaze. Folderi u `tests/DependencySecurityAnalyzer.Tests/` prate slojeve aplikacije:
+Ukupno **581 test**, svi prolaze. Folderi u `tests/DependencySecurityAnalyzer.Tests/` prate slojeve aplikacije:
 
 | Folder | Testova | Test klase | Šta pokrivaju |
 |---|---|---|---|
 | `Data/` | 8 | `AppDbContextTests` | šema baze, jedinstveni indeksi, kaskadno brisanje, zaštita OSV zapisa |
-| `Sbom/` | 133 | `CycloneDxParserTests`, `CycloneDxParserDependencyTests`, `SbomFileValidatorTests`, `SbomImportServiceTests`, `EcosystemResolverTests`, `PackageUrlTests`, `SyftCycloneDxCompatibilityTests`, `LargeSbomImportTests` | uvoz i provera SBOM-a, neispravni dokumenti, PURL, ekosistemi, Syft, veliki SBOM |
+| `Sbom/` | 137 | `CycloneDxParserTests`, `CycloneDxParserDependencyTests`, `SbomFileValidatorTests`, `SbomImportServiceTests`, `EcosystemResolverTests`, `PackageUrlTests`, `SyftCycloneDxCompatibilityTests`, `LargeSbomImportTests` | uvoz i provera SBOM-a, neispravni dokumenti, PURL, ekosistemi, Syft, veliki SBOM |
 | `Graph/` | 71 | `DependencyGraphAnalyzerTests`, `DependencyGraphPersistenceTests`, `NodeVulnerabilityStateTests`, `ComponentVulnerabilitySummaryTests` | dubina, direktne i tranzitivne zavisnosti, ciklusi, putanje, boja čvora, sažetak po komponenti |
-| `Osv/` | 94 | `OsvClientTests`, `OsvPackageQueryBuilderTests`, `OsvVulnerabilityMapperTests`, `VulnerabilityScanServiceTests` | OSV.dev upiti, greške i istek vremena API-ja (lažni odgovori, bez mreže), upis nalaza |
+| `Osv/` | 102 | `OsvClientTests`, `OsvPackageQueryBuilderTests`, `OsvVulnerabilityMapperTests`, `VulnerabilityScanServiceTests` | OSV.dev upiti, greške i istek vremena API-ja (lažni odgovori, bez mreže), upis nalaza |
 | `Risk/` | 70 | `CvssCalculatorTests`, `RiskScoringServiceTests` | CVSS iz vektora, nedostajući CVSS, faktori izloženosti, kategorije |
 | `Vulnerabilities/` | 36 | `VulnerabilityGroupingTests`, `VulnerabilityReportServiceTests`, `FindingVerificationServiceTests` | grupisanje po CVE-u, filteri, detalji, ručna verifikacija |
 | `Reports/` | 59 | `DashboardServiceTests`, `RiskOverviewTests`, `RecommendationServiceTests`, `AnalysisHistoryServiceTests` | kontrolna tabla, grafikoni, preporuke, istorija analiza |
-| `Ui/` | 81 | `DesignTokenContrastTests`, `PaginationTests` | WCAG kontrast boja iz `site.css`, straničenje |
+| `Ui/` | 98 | `DesignTokenContrastTests`, `PaginationTests`, `SecurityHeadersTests` | WCAG kontrast boja iz `site.css`, straničenje, bezbednosna zaglavlja i CSP (bez inline JavaScript-a u prikazima) |
 
 Pomoćne klase u korenu test projekta: `TestDatabase` (pravi SQLite u memoriji), `SampleFiles` (čitanje primera iz `Samples/`) i `TestClock` (test sat; servis dobija vreme od njega, pa testovi ne moraju da čekaju). U `Vulnerabilities/VulnerabilityTestData.cs` su zajednički test podaci za izveštaj, verifikaciju i sažetak po komponenti.
 
-Odeljci ispod su hronološki zapis po danima i fazama. Imena fajlova u njima su ona iz vremena kada su testovi nastali; promene rasporeda iz Faze 6.5 opisane su na kraju dokumenta.
+Odeljci ispod su hronološki zapis po danima i fazama. Imena fajlova u njima su ona iz vremena kada su testovi nastali; promene rasporeda iz Faze 6.5 opisane su pri kraju dokumenta, a testovi Faze 8 na samom kraju.
 
 ## Pristup
 
@@ -636,6 +636,8 @@ Ukupno: **543 testa, svi prolaze** (pre redizajna 502). Build: 0 upozorenja, 0 g
 | 2026-12-07 | isto (vizuelni redizajn) | **543 prošlo, 0 palo, 0 preskočeno** (502 + 41); build 0 upozorenja, 0 grešaka |
 | 2026-12-07 | isto (Faza 6, grafikoni) | **549 prošlo, 0 palo, 0 preskočeno** (543 + 6); build 0 upozorenja, 0 grešaka |
 | 2026-12-07 | isto (Faza 6, filter po komponenti) | **553 prošlo, 0 palo, 0 preskočeno** (549 + 4); build 0 upozorenja, 0 grešaka |
+| 2026-12-07 | isto (Faza 6.5, sređivanje) | **552 prošlo, 0 palo, 0 preskočeno** (553 − 2 + 1); build 0 upozorenja, 0 grešaka |
+| 2026-12-09 | isto (Faza 8, bezbednosno ojačavanje) | **581 prošlo, 0 palo, 0 preskočeno** (552 + 29); build 0 upozorenja, 0 grešaka |
 
 ## Ručna provera lokalizacije (2026-12-06)
 
@@ -706,3 +708,51 @@ Logika postojećih testova nije menjana; promenjeni su raspored, imena fajlova i
 - **Novi test:** `CheckTimestamp_ComesFromTheGivenClock` (`Osv/VulnerabilityScanServiceTests.cs`) proverava da vreme provere i `FirstDetectedAt` dolaze iz zadatog sata.
 
 **Broj testova:** pre Faze 6.5 553; posle 552 (553 − 2 uklonjena + 1 novi). Spisak imena svih testova pre i posle je upoređen: osim navedenih promena, nijedan test nije izgubljen ni dodat.
+
+## Faza 8: bezbednosni audit i ojačavanje (2026-12-09)
+
+### Kako je rađen audit
+
+- Prvi korak je bio **samo čitanje i merenje**: pregled koda, postojećih testova i dinamičke provere aplikacije.
+- Aplikacija je pokretana direktno iz izgrađenog DLL-a u okruženju **Production**, na portu 5091, nad **privremenom kopijom baze** u `D:\dsa-temp\phase8\`. Prava baza i `.claude/launch.json` nisu otvarani ni menjani.
+- OSV adresa je namerno postavljena na nedostupnu (`http://127.0.0.1:9/`, istek 3 s), pa nijedan podatak nije poslat na OSV.dev, a scenario „OSV nije dostupan“ je stvarno izveden.
+- Ulazni fajlovi su generisani skriptom (neispravan UTF-8, UTF-16, skraćen JSON, 70 nivoa ugnježdavanja, 5 MB tačno i +1 bajt, preko 10 MB, 10.001 komponenta, lanci od 1.000 do 5.000, stabla od 1.000 do 10.000, XSS vrednosti, nepoznata polja) i slati pravom formom sa antiforgery tokenom (`curl`).
+- Usklađenost migracija i modela proverena je privremenim programom u scratchpad-u (EF `IMigrationsModelDiffer`, baza u memoriji): **0 razlika**.
+
+### Nalazi i novi automatski testovi (29)
+
+| Nalaz | Kako je potvrđen | Novi testovi |
+|---|---|---|
+| S1: dug lanac zavisnosti ruši proces (stack overflow) | lanac od 1.000 je radio, 1.500 / 2.000 / 5.000 su srušili server; novi test je pre popravke srušio i test proces | `LargeSbomImportTests.LongDependencyChain_IsImportedWithoutStackOverflow` (lanac od 10.000: sve veze i dubine sačuvane) |
+| S2: neispravan UTF-8 → HTTP 500 | `InvalidOperationException` u logu iz `CycloneDxParser` | `CycloneDxParserTests.InvalidUtf8_IsRejectedWithMessage` (3 slučaja: u `bomFormat`, u nazivu komponente, u `dependsOn`) |
+| S3: bez bezbednosnih zaglavlja | `curl -I` | `Ui/SecurityHeadersTests`: `Apply_SetsAllSecurityHeaders`, `Policy_AllowsOnlyOwnScripts`, `View_HasNoInlineJavaScript` (15 prikaza; prikazi se kopiraju pored test DLL-a) |
+| R1: bez interneta provera čeka svaki istek vremena | 1.000 komponenti → 510 s | `VulnerabilityScanServiceTests`: `RepeatedNetworkFailures_StopTheCheck_RemainingAreFailedNotSent` (Unavailable, Timeout), `NetworkFailuresSeparatedByAnswers_DoNotStopTheCheck`, `HttpErrors_DoNotStopTheCheck_BecauseOsvIsReachable`, `EarlyStop_CanBeTurnedOff`, nova poruka u `EveryFailureKind_HasOwnMessage` |
+| R2: ceo OSV odgovor u memoriji pre provere limita | analiza koda (`PostAsJsonAsync` → `ResponseContentRead`) | `OsvClientTests`: `EndlessResponseWithoutLength_StopsAtLimit_WithoutBufferingEverything` (beskonačno telo bez `Content-Length`), `BodyThatNeverFinishes_IsTimeout` |
+| R3: „Greška 0“ za fajl veći od 10 MB | ručno (`curl`) | nema automatskog testa (traži HTTP test host); provereno ručno posle popravke |
+
+**Broj testova:** pre Faze 8 552; posle **581** (+29, nijedan uklonjen). Spisak imena pre i posle je upoređen.
+
+### Provera posle popravki (nova privremena baza `phase8-fix.db`, Production)
+
+| Provera | Pre | Posle |
+|---|---|---|
+| Lanac 1.500 / 2.000 komponenti | proces srušen | uvezeno za 2,0 s / 1,8 s |
+| SBOM 5.000 / 10.000 (lanac) | proces srušen | uvezeno za 2,6 s / 4,5 s |
+| Stablo 10.000 komponenti | 4,3 s | 3,9 s |
+| Neispravan UTF-8 | HTTP 500 | 400 + „Fajl nije ispravno kodiran: očekuje se UTF-8 tekst.“ |
+| Fajl > 10 MB | „Greška 0“ | „Greška 400 — … možda je prevelik ili neispravan.“ |
+| OSV nedostupan | 1.000 komponenti: 510 s | 10.000 komponenti: 12 s, 13 poslatih upita, svih 10.000 „neuspešno“, nijedna „bez poznatih ranjivosti“ |
+| Zaglavlja (`/`, statički fajl, 404) | samo `X-Frame-Options` na stranicama sa formom; `Server: Kestrel` | CSP, `nosniff`, `DENY`, `no-referrer` na svim odgovorima; nema `Server` zaglavlja |
+
+### Ručna provera u browseru (posle popravki)
+
+- 10 stranica (kontrolna tabla, projekti, otpremanje, detalji uvoza, komponente, graf, ranjivosti, detalji ranjivosti, preporuke, istorija) na **1440, 768 i 375 px**: bez horizontalnog overflow-a, grafikoni i graf se iscrtavaju, **nijedan CSP prekršaj** ni greška u konzoli.
+- Graf lanca od 1.501 čvora: fokus režim, pa „ipak nacrtajte graf“ → nacrtano 1.501 od 1.501, bez greške.
+- Mobilni meni (375 px) se otvara (`aria-expanded="true"`).
+- Pokušaj da se stranice aplikacije učitaju u `<iframe>` sada blokira browser (`frame-ancestors 'none'`), što potvrđuje da zaštita od uokvirivanja radi.
+
+### Šta nije pokriveno
+
+- **HTTP/E2E testovi** (kontroleri, antiforgery, zaglavlja kroz pravi zahtev, R3): traže paket `Microsoft.AspNetCore.Mvc.Testing`, koji nije dodat bez odobrenja. Tokovi su provereni ručno.
+- Pravi upiti ka OSV.dev nisu slati tokom audita (namerno).
+- Istovremeni zahtevi (dva uvoza sa istim novim imenom projekta, dva skeniranja istog uvoza) analizirani su iz koda, nisu reprodukovani.

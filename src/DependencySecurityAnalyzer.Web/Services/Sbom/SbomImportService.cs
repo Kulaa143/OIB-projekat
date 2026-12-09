@@ -121,13 +121,22 @@ public class SbomImportService : ISbomImportService
             run.Components.Add(entity);
         }
 
+        // The run and its components are tracked first, WITHOUT edges.
+        _db.AnalysisRuns.Add(run);
+
         // Only edges that the analyzer accepted (both ends exist, no self-reference, no duplicate).
+        // Phase 8: every edge is added on its own. Both ends are already tracked, so EF Core does not
+        // walk further. If the edges were in the components' DependsOn collections before Add(run),
+        // EF Core would follow a long chain recursively (A -> B -> C ...) and crash the process with a
+        // stack overflow (audit finding S1). One SaveChanges below still means one transaction.
         foreach (var edge in graph.Edges)
         {
-            entities[edge.Parent].DependsOn.Add(new Dependency { ChildComponent = entities[edge.Child] });
+            _db.Dependencies.Add(new Dependency
+            {
+                ParentComponent = entities[edge.Parent],
+                ChildComponent = entities[edge.Child]
+            });
         }
-
-        _db.AnalysisRuns.Add(run);
 
         try
         {

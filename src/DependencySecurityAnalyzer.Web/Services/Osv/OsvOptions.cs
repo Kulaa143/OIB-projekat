@@ -25,4 +25,12 @@ public class OsvOptions
 
     /// <summary>Largest accepted response body (protects memory against an unexpected huge response).</summary>
     public int MaxResponseBytes { get; set; } = 10 * 1024 * 1024;
+
+    /// <summary>
+    /// Phase 8: after this many network failures in a row (no connection or timeout), the remaining
+    /// packages are not queried; they are marked as failed ("not checked"). Without it, a check of
+    /// 1,000 packages without internet waited for every single timeout (measured: 510 s).
+    /// 0 or less turns the early stop off.
+    /// </summary>
+    public int MaxConsecutiveNetworkFailures { get; set; } = 10;
 }

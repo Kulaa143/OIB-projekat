@@ -20,7 +20,8 @@ public enum OsvErrorKind
     Unavailable,     // network error, DNS, connection refused, ...
     Timeout,         // no answer within the configured time
     HttpError,       // OSV answered with a non-success HTTP status (400, 429, 500, ...)
-    InvalidResponse  // the answer was not valid JSON or did not have the expected structure
+    InvalidResponse, // the answer was not valid JSON or did not have the expected structure
+    NotSent          // Phase 8: the query was not sent, because the check stopped after repeated network failures
 }
 
 /// <summary>Result of OsvClient.QueryAsync. The client never throws for OSV problems; it returns this.</summary>

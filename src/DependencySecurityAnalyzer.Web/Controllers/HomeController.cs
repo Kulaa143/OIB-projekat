@@ -51,10 +51,16 @@ public class HomeController : Controller
         });
     }
 
-    /// <summary>Shown for HTTP error status codes (e.g. 404 Not Found, 413 Payload Too Large).</summary>
+    /// <summary>
+    /// Shown for HTTP error status codes (e.g. 404 Not Found, 413 Payload Too Large).
+    /// Phase 8: the action has NO parameters on purpose. With any parameter, MVC first tries to read the
+    /// form of a re-executed POST; for a too large upload that read fails and the page showed "Greška 0".
+    /// The code is read from the query string ("?code=413"), otherwise the response status is used.
+    /// </summary>
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Status(int code)
+    public IActionResult Status()
     {
+        var code = int.TryParse(Request.Query["code"], out var fromQuery) ? fromQuery : Response.StatusCode;
         ViewData["StatusCode"] = code;
         ViewData["StatusMessage"] = code switch
         {

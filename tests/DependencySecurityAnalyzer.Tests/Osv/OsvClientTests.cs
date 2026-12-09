@@ -100,6 +100,69 @@ public class OsvClientTests
         Assert.Equal(OsvErrorKind.InvalidResponse, result.ErrorKind);
     }
 
+    /// <summary>A body without Content-Length that never ends; counts how many bytes were read from it.</summary>
+    private sealed class EndlessStream : Stream
+    {
+        private readonly TimeSpan _delayPerRead;
+        public long BytesRead { get; private set; }
+
+        public EndlessStream(TimeSpan delayPerRead = default) => _delayPerRead = delayPerRead;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_delayPerRead > TimeSpan.Zero)
+            {
+                await Task.Delay(_delayPerRead, cancellationToken);
+            }
+
+            buffer.Span.Fill((byte)' ');
+            BytesRead += buffer.Length;
+            return buffer.Length;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>
+    /// Phase 8 (audit finding R2): without Content-Length the limit must stop reading early. Before the fix,
+    /// HttpClient first buffered the whole body in memory and only then the limit was checked.
+    /// </summary>
+    [Fact]
+    public async Task EndlessResponseWithoutLength_StopsAtLimit_WithoutBufferingEverything()
+    {
+        var stream = new EndlessStream();
+        var handler = new FakeHttpMessageHandler((_, _) => Task.FromResult(
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(stream) }));
+        var options = new OsvOptions { MaxResponseBytes = 1024 * 1024 };
+
+        var result = await CreateClient(handler, options).QueryAsync(Query);
+
+        Assert.Equal(OsvErrorKind.InvalidResponse, result.ErrorKind);
+        Assert.True(stream.BytesRead < 2 * options.MaxResponseBytes, $"Read {stream.BytesRead} bytes.");
+    }
+
+    /// <summary>Phase 8: HttpClient.Timeout no longer covers the body, so a body that never ends is our own timeout.</summary>
+    [Fact]
+    public async Task BodyThatNeverFinishes_IsTimeout()
+    {
+        var handler = new FakeHttpMessageHandler((_, _) => Task.FromResult(
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new EndlessStream(TimeSpan.FromMilliseconds(200))) }));
+
+        var result = await CreateClient(handler, new OsvOptions { TimeoutSeconds = 1, MaxResponseBytes = int.MaxValue }).QueryAsync(Query);
+
+        Assert.Equal(OsvQueryOutcome.Failed, result.Outcome);
+        Assert.Equal(OsvErrorKind.Timeout, result.ErrorKind);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.BadRequest)]
     [InlineData(HttpStatusCode.TooManyRequests)]

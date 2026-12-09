@@ -270,7 +270,7 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 
 ## 5. Bezbednosne mere (trenutno stanje)
 
-- Stack trace se korisniku nikad ne prikazuje van *Development* okruženja (`UseExceptionHandler`). Stranica *Error* prikazuje samo generičnu poruku i referentni ID.
+- Stack trace se korisniku nikad ne prikazuje van *Development* okruženja (`UseExceptionHandler`). Stranica *Error* prikazuje samo generičnu poruku i referentni ID. Profil **http** radi u *Development*-u (za razvoj); za demonstraciju postoji profil **production** (Faza 8, vidi README).
 - Za odgovore kao 404 i 413 postoji prijateljska stranica (`UseStatusCodePagesWithReExecute` → `Home/Status`).
 - U kodu nema tajni; konfiguracija je u `appsettings.json`.
 
@@ -365,3 +365,25 @@ Project 1───N AnalysisRun 1───N Component 1───N Finding N─�
 | Podmetnuta biblioteka | Chart.js je lokalan, iz zvaničnog npm paketa sa proverenim SHA-512 integritetom; nema CDN-a |
 | Obmanjujući prikaz | JS ne računa rizik; „nepoznato“ je posebna siva kategorija, nikad 0; neuspela provera se ne prikazuje kao „nema ranjivosti“; trend kroz istoriju namerno nije prikazan |
 | Neispravan link sa trake | adresa se pravi na serveru (`Url.Action`) i sadrži samo celobrojne ID-jeve (`runId`, `componentId`); kontroler odbacuje `componentId ≤ 0`, a ID iz drugog uvoza ne daje nalaze |
+
+### Bezbednosno ojačavanje (Faza 8, 2026-12-09)
+
+Nalazi read-only audita i njihove popravke. Detalji testova i merenja su u `Testiranje.md` (odeljak Faza 8).
+
+| ID | Problem pre popravke | Rešenje |
+|---|---|---|
+| S1 | SBOM sa dugim lancem zavisnosti (A → B → C …, već od 1.500 komponenti) **rušio je ceo proces** (stack overflow, ne može da se uhvati). EF Core je pri `Add(run)` rekurzivno pratio veze `DependsOn → ChildComponent`. | `SbomImportService` prvo dodaje uvoz sa komponentama **bez veza**, pa svaku vezu posebno (`_db.Dependencies.Add`). Obe strane su već praćene, pa nema dubokog obilaska. I dalje je jedan `SaveChanges`, dakle jedna transakcija. |
+| S2 | Neispravan UTF-8 unutar stringa davao je HTTP 500. `JsonDocument` prihvata takve bajtove; greška nastaje tek pri čitanju stringa. | `CycloneDxParser` hvata tu grešku i vraća poruku „Fajl nije ispravno kodiran: očekuje se UTF-8 tekst.“ |
+| S3 | Nije bilo bezbednosnih HTTP zaglavlja; `Server: Kestrel` je otkrivao server. | `Services/SecurityHeaders.cs` + middleware u `Program.cs` (posle obrade grešaka, pa važi i za stranice greške): `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`; `AddServerHeader = false`. |
+| S4 | Jedini dokumentovan način pokretanja bio je *Development* (stack trace pri grešci). | Novi profil `production` u `launchSettings.json` i uputstvo u README-u. Profil `http` je ostao isti. |
+| R1 | Bez interneta, provera je čekala istek vremena za **svaki** paket (izmereno: 1.000 komponenti → 510 s). | Posle `MaxConsecutiveNetworkFailures` (10) uzastopnih mrežnih grešaka (nema veze ili istek vremena) ostali upiti se **ne šalju**; ti paketi dobijaju status „neuspešno“ sa porukom „Upit nije poslat … Ovo NE znači da komponenta nema ranjivosti“. HTTP greške (npr. 503) ne broje se, jer je OSV tada dostupan. Izmereno posle popravke: 10.000 komponenti → 12 s. |
+| R2 | `OsvClient` je ceo odgovor učitavao u memoriju **pre** provere `MaxResponseBytes`. | `SendAsync` sa `HttpCompletionOption.ResponseHeadersRead`; telo čita `ReadLimitedAsync` i staje na limitu. Pošto `HttpClient.Timeout` tada pokriva samo zaglavlja, ceo zahtev dobija sopstveni limit (`TimeoutSeconds`). |
+| R3 | Fajl veći od 10 MB prikazivao je stranicu „Greška 0“. MVC je pri ponovnom izvršavanju POST zahteva pokušavao da pročita preveliku formu čim akcija ima parametar. | `HomeController.Status()` nema parametre; kod čita iz `?code=`, inače iz statusa odgovora. |
+
+**Content-Security-Policy** (`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`):
+- skripte samo iz `wwwroot`; u prikazima nema inline JavaScript-a (to proverava test `View_HasNoInlineJavaScript`), a blok podataka za grafikone je `<script type="application/json">`, koji se ne izvršava;
+- `'unsafe-inline'` važi **samo za stilove** (nekoliko `style="…"` atributa za visinu grafikona i prelom teksta); stil ne može da izvrši kod;
+- `img-src data:` je potreban za Bootstrap ikonice nacrtane kao data: SVG;
+- provereno u browseru: Chart.js, Cytoscape.js, Bootstrap i mobilni meni rade bez ijednog CSP prekršaja.
+
+**Namerno nije urađeno:** jedinstveni indeks na `Project.Name` (traži migraciju; istovremeni uvoz sa istim novim imenom je malo verovatan u lokalnoj aplikaciji) i HTTP/E2E testovi (traže novi paket `Microsoft.AspNetCore.Mvc.Testing`). Oba su u spisku poznatih ograničenja.

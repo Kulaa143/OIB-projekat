@@ -205,6 +205,30 @@ public class CycloneDxParserTests
         Assert.Contains(result.Errors, e => e.StartsWith("Fajl nije ispravan JSON"));
     }
 
+    /// <summary>
+    /// Phase 8 (audit finding S2): bytes 0xC3 0x28 are not valid UTF-8. The parser must reject the file
+    /// with a clear message instead of throwing (which ended in HTTP 500), wherever the bad string is.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"bomFormat\":\"Cyclone\u0001\",\"specVersion\":\"1.5\"}")]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.5\",\"components\":[{\"bom-ref\":\"a\",\"name\":\"bad-\u0001\",\"version\":\"1\"}]}")]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.5\",\"components\":[{\"bom-ref\":\"a\",\"name\":\"a\",\"version\":\"1\"}],\"dependencies\":[{\"ref\":\"a\",\"dependsOn\":[\"x\u0001\"]}]}")]
+    public void InvalidUtf8_IsRejectedWithMessage(string template)
+    {
+        // \u0001 marks where the two invalid bytes are inserted.
+        var parts = template.Split('\u0001');
+        var bytes = System.Text.Encoding.UTF8.GetBytes(parts[0])
+            .Concat(new byte[] { 0xC3, 0x28 })
+            .Concat(System.Text.Encoding.UTF8.GetBytes(parts[1]))
+            .ToArray();
+
+        var result = CreateParser().Parse(new MemoryStream(bytes));
+
+        Assert.False(result.Success);
+        Assert.Null(result.Sbom);
+        Assert.Contains(result.Errors, e => e.Contains("UTF-8"));
+    }
+
     [Fact]
     public void UnsupportedVersion_IsRejected()
     {

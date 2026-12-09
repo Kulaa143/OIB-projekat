@@ -75,9 +75,17 @@ public class OsvClient : IOsvClient
     private async Task<(OsvQueryResponse? Response, OsvQueryResult? Failure)> SendAsync(
         OsvQueryRequest request, OsvPackageQuery query, CancellationToken cancellationToken)
     {
+        // Phase 8 (audit finding R2): HttpClient.Timeout covers only the time until the response headers
+        // arrive (ResponseHeadersRead below), so the whole request, body included, gets its own time limit.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.TimeoutSeconds)));
+
         try
         {
-            using var httpResponse = await _http.PostAsJsonAsync(QueryPath, request, cancellationToken);
+            // ResponseHeadersRead: the body is NOT buffered by HttpClient first. ReadLimitedAsync reads it
+            // and stops at MaxResponseBytes, so a huge response never fills the memory.
+            using var message = new HttpRequestMessage(HttpMethod.Post, QueryPath) { Content = JsonContent.Create(request) };
+            using var httpResponse = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
 
             if (!httpResponse.IsSuccessStatusCode)
             {
@@ -85,7 +93,7 @@ public class OsvClient : IOsvClient
                 return (null, OsvQueryResult.Failure(OsvErrorKind.HttpError, (int)httpResponse.StatusCode));
             }
 
-            var body = await ReadLimitedAsync(httpResponse.Content, cancellationToken);
+            var body = await ReadLimitedAsync(httpResponse.Content, timeout.Token);
             if (body is null)
             {
                 _logger.LogWarning("OSV response for {Package} is larger than {Max} bytes.", query, _options.MaxResponseBytes);
@@ -105,9 +113,9 @@ public class OsvClient : IOsvClient
         {
             throw; // the user (HTTP request) was cancelled: stop everything, nothing is saved
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException)
         {
-            // HttpClient.Timeout elapsed (the caller did not cancel).
+            // HttpClient.Timeout or our own time limit elapsed (the caller did not cancel).
             _logger.LogWarning("OSV query for {Package} timed out after {Seconds} s.", query, _options.TimeoutSeconds);
             return (null, OsvQueryResult.Failure(OsvErrorKind.Timeout));
         }

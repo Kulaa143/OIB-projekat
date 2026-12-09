@@ -64,6 +64,12 @@ public class CycloneDxParser : ICycloneDxParser
             {
                 return SbomParseResult.Fail(ex.Message);
             }
+            catch (InvalidOperationException ex) when (ex.InnerException is System.Text.DecoderFallbackException)
+            {
+                // Phase 8 (audit finding S2): JsonDocument accepts invalid UTF-8 bytes inside a string;
+                // the error only appears when the string is read. Without this, the upload ended in HTTP 500.
+                return SbomParseResult.Fail("Fajl nije ispravno kodiran: očekuje se UTF-8 tekst.");
+            }
         }
     }
 

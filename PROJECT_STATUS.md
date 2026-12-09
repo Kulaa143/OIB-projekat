@@ -1,7 +1,7 @@
 # STANJE PROJEKTA — Dependency Security Analyzer
 
 **Rok za predaju:** 14. decembar 2026.
-**Poslednje ažuriranje:** 7. decembar 2026. (Faza 6.5, korak 2 — sređivanje projekta, implementirano, provereno, commit-ovano i push-ovano; sve faze do 6.5 su na GitHub-u.)
+**Poslednje ažuriranje:** 9. decembar 2026. (Faza 8 — bezbednosni audit i ojačavanje, implementirano i provereno; **nije commit-ovano**, čeka odobrenje. Sve faze do 6.5 su na GitHub-u.)
 
 ## Završeni dani
 
@@ -24,6 +24,8 @@
 - [x] **Faza 6.5, korak 1 (2026-12-07):** rezervna kopija projekta i baze u `D:\dsa-backup\2026-12-07_faza6.5-korak1\` (projekat sa `.git`, baza kopirana SQLite Online Backup API-jem, sadržaj proveren), pregled Git izmena i stanja baze. Ništa u projektu nije menjano.
 - [x] **Git checkpoint (2026-12-07):** izmene Faza 1–6 i redizajna commit-ovane u 4 commit-a (`3fe1ae4` backend, `c3b1b06` interfejs i grafikoni, `e1c7f1c` testovi, `b5642da` dokumentacija) i push-ovane na GitHub zajedno sa `4e6933f`, `d253ce1` i `6373f8c`. Napomene „nije commit-ovano“ i „nije push-ovano“ u stavkama iznad opisuju stanje pre ovog checkpoint-a.
 - [x] **Faza 6.5, korak 2 (2026-12-07):** sređivanje projekta bez promene funkcionalnosti, baze i arhitekture (detalji ispod). Build 0 upozorenja, **552/552** testa, provera u browseru (desktop i 375 px) na privremenoj kopiji baze. Commit-ovano i push-ovano 07.12. (jedan commit „Faza 6.5“).
+- [x] **Faza 7 (2026-12-08):** samo analiza alata (Grype, OSV-Scanner, Semgrep, Syft, Dependency-Track, MCP alati) i preporuka. Ništa nije menjano ni instalirano.
+- [x] **Faza 8 (2026-12-09):** read-only bezbednosni audit, zatim odobrene popravke P1–P6 (detalji ispod). Build 0 upozorenja, **581/581** test, provera u browseru (1440, 768 i 375 px) na privremenoj bazi `D:\dsa-temp\phase8\phase8-fix.db`, u Production režimu. **Nije commit-ovano** (čeka odobrenje).
 
 ## Završene funkcionalnosti
 
@@ -211,14 +213,27 @@ Cilj: projekat preglednije organizovati i ukloniti mrtav kod, **bez promene funk
 - **H — dokumentacija:** pregled testova po folderima na početku `Testiranje.md` i odeljak o Fazi 6.5 na kraju; ispravljeni zastareli opisi (stavke „uskoro“, `FixedVersion` „Dan 7“, `Samples/README.md`); u `Arhitektura.md` objašnjeno koje kolone se namerno ne popunjavaju.
 - **Nije menjano:** baza i migracije, modeli i DB kolone, JSON/SBOM primeri, `.claude/launch.json`, verzije .NET-a, Bootstrap-a, Cytoscape-a i Chart.js.
 
+### Faza 8 (2026-12-09) — bezbednosni audit i ojačavanje
+
+Prvo read-only audit (kod, napadački ulazi kroz pravu formu, Production režim, nedostupan OSV, privremena baza), pa popravke po odobrenom planu. Bez novih biblioteka, bez migracija, bez promene šeme baze.
+
+- **P1 (S1, kritično):** SBOM sa lancem zavisnosti od 1.500+ komponenti rušio je proces (stack overflow u EF Core obilasku grafa). `SbomImportService` sada dodaje veze posebno; i dalje jedna transakcija. Test: lanac od 10.000 komponenti.
+- **P2 (S2):** neispravan UTF-8 → jasna poruka (400) umesto HTTP 500 (`CycloneDxParser`). Test sa 3 slučaja.
+- **P3 (R1):** posle 10 uzastopnih mrežnih grešaka OSV provera prestaje da šalje upite (`Osv:MaxConsecutiveNetworkFailures`, 0 isključuje). Preostali paketi su „neuspešno — upit nije poslat“, nikad „bez poznatih ranjivosti“; broj upita u poruci je broj stvarno poslatih. 10.000 komponenti bez interneta: 12 s (ranije 1.000 komponenti: 510 s). 5 novih testova + 1 slučaj.
+- **P4 (R2 + R3):** `OsvClient` čita zaglavlja pa telo sa limitom (`ResponseHeadersRead`) i ima sopstveni rok za ceo zahtev (2 testa). Fajl > 10 MB sada daje „Greška 400“ umesto „Greška 0“ (`HomeController.Status` bez parametara; provereno ručno).
+- **P5 (S3):** bezbednosna zaglavlja i CSP na svim odgovorima (`Services/SecurityHeaders.cs`, middleware u `Program.cs`), uklonjeno `Server` zaglavlje. 17 testova (uključujući proveru da nijedan prikaz nema inline JavaScript). U browseru: Chart.js, Cytoscape i meni rade, nijedan CSP prekršaj.
+- **P6 (S4):** profil `production` u `launchSettings.json` i uputstvo u README-u.
+- **Nije urađeno (nije odobreno):** HTTP/E2E testovi (paket `Microsoft.AspNetCore.Mvc.Testing`), jedinstveni indeks na `Project.Name` (migracija).
+- Detalji: `Documentation/Arhitektura.md` (Bezbednosno ojačavanje), `Documentation/Testiranje.md` (Faza 8), `Documentation/Odbrana.md`.
+
 ## Trenutno stanje aplikacije
 
 - **Okruženje:** lokacija `D:\DependencySecurityAnalyzer`; cilj **.NET 8 (`net8.0`)**, SDK 8.0.202, runtime 8.0.3.
 - **Disk:** na C: je oko **22 GB** slobodno (2026-12-06), posle premeštanja ličnih fakultetskih materijala na D: i uklanjanja starog NuGet keša.
 - **NuGet keš je na D:** korisničke promenljive okruženja `NUGET_PACKAGES = D:\DevCache\nuget\packages` i `NUGET_HTTP_CACHE_PATH = D:\DevCache\nuget\http-cache`. Projekat se ne menja; `project.assets.json` koristi samo `D:\DevCache\nuget\packages`. Visual Studio, VS Code i terminali pokrenuti pre ove izmene moraju se ponovo pokrenuti da bi videli nove promenljive.
 - **Lokalni alat `dotnet-ef` 8.0.34** (manifest `dotnet-tools.json` u korenu projekta) radi iz keša na D:. Posle premeštanja keša, .NET keš za pronalaženje alata (`C:\Users\W10\.dotnet\toolResolverCache\1\dotnet-ef`) pokazivao je na obrisani folder na C:, pa je preimenovan u `dotnet-ef.bak`; `dotnet tool restore` je napravio novi, ispravan zapis.
-- **Build (2026-12-07, Faza 6.5):** `dotnet build DependencySecurityAnalyzer.sln --no-incremental` daje 0 upozorenja i 0 grešaka.
-- **Testovi (2026-12-07, Faza 6.5):** **552/552 prošlo** (274 posle Dana 4 + 13 u Fazi 1 + 26 u Fazi 2 + 20 u Fazi 3 + 70 u Fazi 4 + 33 u Fazi 4A + 36 u Fazi 5 + 30 u Fazi 5A + 41 u redizajnu + 10 u Fazi 6 − 2 uklonjena + 1 novi u Fazi 6.5). Pregled po folderima: `Documentation/Testiranje.md`.
+- **Build (2026-12-09, Faza 8):** `dotnet build DependencySecurityAnalyzer.sln --no-incremental` daje 0 upozorenja i 0 grešaka.
+- **Testovi (2026-12-09, Faza 8):** **581/581 prošlo** (Faza 8: +29). Pre toga, posle Faze 6.5: 552 (274 posle Dana 4 + 13 u Fazi 1 + 26 u Fazi 2 + 20 u Fazi 3 + 70 u Fazi 4 + 33 u Fazi 4A + 36 u Fazi 5 + 30 u Fazi 5A + 41 u redizajnu + 10 u Fazi 6 − 2 uklonjena + 1 novi u Fazi 6.5). Pregled po folderima: `Documentation/Testiranje.md`.
 - **Migracije:** `InitialCreate`, `AddComponentType`, `AddDependencyGraphInfo`, `AddVulnerabilityScanInfo`. `dotnet ef migrations has-pending-model-changes` kaže da nema razlika.
 - **Ručna provera Dana 4 (2026-12-06):** pravi OSV.dev upiti za uvoze #3 (23 nalaza) i #7 (78 nalaza, uključujući Maven `jackson-databind`); ponovljena provera bez duplikata; konzola bez grešaka; mobilni prikaz bez horizontalnog skrolovanja. Rezervna kopija baze pre Dana 4: `D:\dsa-temp\dependency-analyzer.before-day4.db`.
 - **Ručna browser provera lokalizacije (2026-12-06):** Kontrolna tabla, Projekti, Otpremanje SBOM-a, Detalji uvoza, Komponente (graf, panel detalja, filteri, tabela), poruka o uspehu, serverske greške (neispravan JSON, ne-CycloneDX, neispravan `dependsOn`), JS greške (pogrešna ekstenzija, fajl > 5 MB), 404 stranica, mobilni prikaz (375 px, bez horizontalnog skrolovanja, meni „Meni“), prikaz slova čćšžđ ČĆŠŽĐ.
@@ -261,7 +276,12 @@ Cilj: projekat preglednije organizovati i ukloniti mrtav kod, **bez promene funk
   - graf (canvas) nije dostupan čitaču ekrana; isti podaci su dostupni preko pretrage i panela detalja, kao i na stranicama Komponente i Ranjivosti;
   - `/Graph/Data` za vrlo veliki uvoz vraća ceo graf i sve nalaze u jednom odgovoru (mereno samo do 2001 čvora);
   - boja čvora se računa iz trenutnih faktora u `appsettings.json`; promena faktora menja boje i za stare uvoze (isto kao na stranici Ranjivosti).
-- **Fajl veći od 10 MB:** web server prekida konekciju pre koda aplikacije. Ništa se ne čuva.
+- **Fajl veći od 10 MB:** web server odbija zahtev pre koda aplikacije; od Faze 8 korisnik vidi „Greška 400“ sa objašnjenjem (ranije „Greška 0“). Ništa se ne čuva.
+- **Bezbednost, šta je ostalo (Faza 8):**
+  - nema HTTP/E2E testova kroz pravi zahtev (traže novi paket; tokovi su provereni ručno);
+  - dva istovremena uvoza sa istim **novim** imenom projekta mogu da naprave dva projekta istog imena (jedinstveni indeks traži migraciju); u lokalnoj aplikaciji malo verovatno;
+  - CSP dozvoljava `'unsafe-inline'` za stilove (nekoliko `style` atributa); skripte su ograničene na sopstvene fajlove;
+  - aplikacija nema HTTPS sertifikat ni naloge; namenjena je za `localhost`.
 - Ekosistem za OS pakete (`pkg:deb`, `pkg:rpm`, `pkg:apk`, `pkg:alpm`) i `pkg:generic` je namerno nepoznat, pa se takve komponente ne šalju OSV-u („Upit nije moguće formirati“). Ovo je važno za Syft SBOM kontejnerske slike: OS paketi se uvoze, ali se ne proveravaju. OSV za njih traži ekosistem sa verzijom distribucije (npr. `Debian:12`). Ograničenje je dokumentovano u Fazi 1 i nije implementirano (vidi `Algoritmi.md`, 1A.10).
 - **Syft SBOM bez `dependencies`:** Syft primeri u projektu nemaju sekciju `dependencies`, pa su dubina i izloženost nepoznate. Aplikacija ih ne izmišlja.
 - **Mobilni prikaz, duga verzija korena:** uočeno u Fazi 1, **rešeno u Fazi 2** (`overflow-wrap: anywhere`; provereno na 375 px).
@@ -314,8 +334,8 @@ Dani 1–4 su završeni (vidi gore). Ostatak rada ide po fazama koje je korisnik
 | R | Vizuelni redizajn (teal, kontrolna tabla, graf, ujednačene stranice) | urađeno 07.12. | ✅ implementirano, čeka commit |
 | 6 | Grafikoni (Chart.js 4.6.3, lokalno; ECharts razmotren i odbačen) | 12.12. (urađeno 07.12.) | ✅ implementirano, čeka commit |
 | 6.5 | Zaštita stanja (rezervna kopija, Git checkpoint) i sređivanje projekta | 07.12. | ✅ commit-ovano i push-ovano (kao i Faze 1–6 i R) |
-| 7 | Opciono: Grype i MCP alati | — | |
-| 8 | Bezbednost i end-to-end test | 13.12. | |
+| 7 | Opciono: Grype i MCP alati | urađeno 08.12. | ✅ samo analiza, bez izmena |
+| 8 | Bezbednost i end-to-end test | 13.12. (urađeno 09.12.) | ✅ implementirano i provereno, čeka commit (E2E samo ručno) |
 | 9 | Dokumentacija i odbrana | 13.12. | |
 | — | Rezerva i predaja | 14.12. | |
 
@@ -323,13 +343,13 @@ Ako zakasnimo, skraćuje se ovim redom: Faza 7, zatim dodatni grafikoni iz Faze 
 
 ## Preostali zadaci
 
-- Faze 7–9 iz tabele iznad. **Sav novi tekst u interfejsu pisati na srpskom (latinica).**
-- Privremeni fajlovi van projekta, koji se mogu obrisati uz odobrenje: `D:\dsa-temp\phase1-browser\` (privremena baza za browser proveru Faza 1 i 2), `D:\dsa-temp\phase3\` (baza za merenje performansi, oko 8 MB), `D:\dsa-temp\phase4\`, `D:\dsa-temp\phase4a\`, `D:\dsa-temp\phase5\` i `D:\dsa-temp\phase5a\` (privremene baze za browser proveru Faza 4, 4A, 5 i 5A; Faza 5 sadrži i sintetički SBOM od 2001 komponente, oko 0,3 MB), `D:\dsa-temp\redesign\` (kopija baze iz Faze 5A i prazna baza za proveru redizajna i Faze 6), `D:\dsa-temp\phase65\` (kopija rezervne baze za browser proveru Faze 6.5), `D:\dsa-temp\chartjs-dl\` (preuzeti npm paket Chart.js, oko 1 MB) i `D:\dsa-temp\zip-review\` (oko 1 GB raspakovanih arhiva).
+- Odobrenje i commit Faze 8, zatim Faza 9 iz tabele iznad. **Sav novi tekst u interfejsu pisati na srpskom (latinica).**
+- Privremeni fajlovi van projekta, koji se mogu obrisati uz odobrenje: `D:\dsa-temp\phase1-browser\` (privremena baza za browser proveru Faza 1 i 2), `D:\dsa-temp\phase3\` (baza za merenje performansi, oko 8 MB), `D:\dsa-temp\phase4\`, `D:\dsa-temp\phase4a\`, `D:\dsa-temp\phase5\` i `D:\dsa-temp\phase5a\` (privremene baze za browser proveru Faza 4, 4A, 5 i 5A; Faza 5 sadrži i sintetički SBOM od 2001 komponente, oko 0,3 MB), `D:\dsa-temp\redesign\` (kopija baze iz Faze 5A i prazna baza za proveru redizajna i Faze 6), `D:\dsa-temp\phase65\` (kopija rezervne baze za browser proveru Faze 6.5), `D:\dsa-temp\phase8\` (privremene baze audita i popravki, generisani test SBOM-ovi, uključujući fajlove od 5–11 MB), `D:\dsa-temp\chartjs-dl\` (preuzeti npm paket Chart.js, oko 1 MB) i `D:\dsa-temp\zip-review\` (oko 1 GB raspakovanih arhiva).
 
 ## Uputstvo za sledeću sesiju
 
 1. Pročitati `CLAUDE.md` i ovaj fajl.
-2. Proveriti Git stanje (`git status`, `git log`); očekivano: čist radni folder, `main` usklađen sa `origin/main`.
+2. Proveriti Git stanje (`git status`, `git log`); ako Faza 8 još nije commit-ovana, izmene su u radnom folderu (vidi odeljak Faza 8).
 3. Pokrenuti `dotnet tool restore` i `dotnet ef --version` (očekivano 8.0.34).
-4. Pokrenuti `dotnet build` i `dotnet test DependencySecurityAnalyzer.sln` (očekivano 0 upozorenja i 552/552, net8.0).
-5. Sačekati odobrenje za **Fazu 7** (opciono: Grype i MCP alati). Ne uvoditi novu biblioteku za grafikone; Chart.js je jedina. Nove grafikone praviti tako da brojeve računa server (`RiskOverview`), a JS samo crta; boje uzimati iz tokena u `site.css`; uz svaki grafikon dati tabelu sa istim podacima.
+4. Pokrenuti `dotnet build` i `dotnet test DependencySecurityAnalyzer.sln` (očekivano 0 upozorenja i 581/581, net8.0).
+5. Sačekati odobrenje za commit Faze 8 i za **Fazu 9** (dokumentacija i odbrana). Ne uvoditi novu biblioteku za grafikone; Chart.js je jedina. Nove grafikone praviti tako da brojeve računa server (`RiskOverview`), a JS samo crta; boje uzimati iz tokena u `site.css`; uz svaki grafikon dati tabelu sa istim podacima.

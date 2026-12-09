@@ -29,6 +29,11 @@
     <None Include="..\..\src\DependencySecurityAnalyzer.Web\wwwroot\css\site.css" Link="Ui\site.css" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The Razor views, so the Content-Security-Policy test can check for inline scripts (Phase 8). -->
+  <ItemGroup>
+    <None Include="..\..\src\DependencySecurityAnalyzer.Web\Views\**\*.cshtml" Link="Ui\Views\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\DependencySecurityAnalyzer.Web\DependencySecurityAnalyzer.Web.csproj" />
   </ItemGroup>

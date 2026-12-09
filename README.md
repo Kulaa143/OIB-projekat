@@ -41,6 +41,12 @@ dotnet run --project src/DependencySecurityAnalyzer.Web --launch-profile http
 
 U Visual Studio-u otvori `DependencySecurityAnalyzer.sln`, izaberi profil **http** i pritisni **F5**.
 
+Profil **http** radi u okruženju *Development*: kod neočekivane greške prikazuje se detaljna stranica sa stack trace-om (korisno pri razvoju). Za demonstraciju i odbranu koristi profil **production**, koji prikazuje samo generičnu stranicu greške sa referentnim ID-jem:
+
+```powershell
+dotnet run --project src/DependencySecurityAnalyzer.Web --launch-profile production
+```
+
 Zatim otvori `http://localhost:5062`.
 
 Baza `dependency-analyzer.db` se automatski kreira pri prvom pokretanju (migracije se primenjuju na startu), pa nije potreban nikakav ručni korak.

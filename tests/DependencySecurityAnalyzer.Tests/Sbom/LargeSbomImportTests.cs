@@ -125,4 +125,61 @@ public class LargeSbomImportTests
         Assert.Equal(ComponentCount - 20, graph.Statistics.Transitive);
         Assert.Equal(10, graph.Statistics.Cycles); // one per back edge
     }
+
+    /// <summary>
+    /// Phase 8 (audit finding S1): one long chain root -> 0 -> 1 -> ... -> 9,999. Before the fix, EF Core
+    /// followed the navigations recursively while the run was added and the process died with a stack
+    /// overflow (already at 1,500 components). The import must succeed and keep every edge and depth.
+    /// </summary>
+    [Fact]
+    public async Task LongDependencyChain_IsImportedWithoutStackOverflow()
+    {
+        var components = Enumerable.Range(0, ComponentCount).Select(i => new Dictionary<string, object>
+        {
+            ["type"] = "library",
+            ["bom-ref"] = $"c{i}",
+            ["name"] = $"dsa-chain-{i}",
+            ["version"] = "1.0.0"
+        }).ToList();
+        var dependencies = new List<object> { new { @ref = "chain-root", dependsOn = new[] { "c0" } } };
+        for (var i = 0; i < ComponentCount - 1; i++)
+        {
+            dependencies.Add(new { @ref = $"c{i}", dependsOn = new[] { $"c{i + 1}" } });
+        }
+
+        var json = JsonSerializer.Serialize(new
+        {
+            bomFormat = "CycloneDX",
+            specVersion = "1.6",
+            version = 1,
+            metadata = new { component = new Dictionary<string, object> { ["type"] = "application", ["bom-ref"] = "chain-root", ["name"] = "dsa-chain-app", ["version"] = "1.0.0" } },
+            components,
+            dependencies
+        });
+        using var database = new TestDatabase();
+
+        int runId;
+        using (var db = database.CreateContext())
+        {
+            var options = Options.Create(new SbomUploadOptions());
+            var result = await new SbomImportService(db, new SbomFileValidator(options), new CycloneDxParser(options),
+                new DependencyGraphAnalyzer(), NullLogger<SbomImportService>.Instance).ImportAsync(new SbomImportRequest
+            {
+                ProjectName = "Long chain",
+                FileName = "chain-10000.json",
+                Length = json.Length,
+                OpenReadStream = () => SampleFiles.FromString(json)
+            });
+
+            Assert.True(result.Success, string.Join("; ", result.Errors));
+            runId = result.AnalysisRunId!.Value;
+        }
+
+        using var check = database.CreateContext();
+        var run = await check.AnalysisRuns.Include(r => r.Components).SingleAsync(r => r.Id == runId);
+        Assert.Equal(ComponentCount + 1, run.Components.Count);
+        Assert.Equal(ComponentCount, await check.Dependencies.CountAsync()); // root edge + 9,999 chain edges
+        Assert.Equal(ComponentCount, run.Components.Single(c => c.BomRef == $"c{ComponentCount - 1}").Depth);
+        Assert.Equal(1, run.Components.Single(c => c.BomRef == "c0").Depth);
+    }
 }

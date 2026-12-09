@@ -336,3 +336,19 @@ Jer broj prikazuje OSV ID-jeve, a ne jedinstvene probleme. Isti CVE može imati 
 **Da li su grafikoni pristupačni?** Svaki ima `aria-label` sa brojevima, HTML legendu sa brojevima i tabelu sa istim podacima. Nema animacija.
 
 **Kako klik na komponentu u grafikonu bira nalaze?** Po celobrojnom ID-ju komponente (`componentId`) unutar izabranog uvoza, a ne pretragom po imenu. Pretraga bi pogađala i opise drugih ranjivosti, pa bi mogla da prikaže i druge pakete. Testovi proveravaju da filter vraća samo nalaze te komponente.
+
+## Bezbednosni audit i ojačavanje (Faza 8)
+
+**Kako ste proveravali bezbednost?** Prvo read-only audit: pregled koda, pa napadački ulazi kroz pravu formu (neispravan UTF-8, preduboki JSON, fajlovi na granici veličine, 10.001 komponenta, dugi lanci zavisnosti, XSS u nazivima) nad privremenom kopijom baze, u Production režimu i sa namerno nedostupnim OSV-om. Tek posle odobrenog plana su urađene popravke, svaka sa testom.
+
+**Koji je bio najozbiljniji nalaz?** SBOM sa dugim lancem zavisnosti (A → B → C …, već od 1.500 komponenti) rušio je ceo proces. EF Core je pri dodavanju uvoza rekurzivno pratio veze između komponenti, pa je stek bio iscrpljen (stack overflow ne može da se uhvati `try/catch`-om). Popravka: prvo se dodaju komponente, pa svaka veza posebno, i dalje u jednoj transakciji. Test uvozi lanac od 10.000 komponenti.
+
+**Da li je baza ostala ispravna kada se proces srušio?** Da. Do upisa nije ni došlo, a `SaveChanges` je jedna transakcija, pa delimičnog uvoza nije bilo. To je provereno posle pada.
+
+**Šta radi Content-Security-Policy?** Browser izvršava samo naše JavaScript fajlove iz `wwwroot`. Čak i kada bi neka vrednost iz SBOM-a ili OSV opisa prošla HTML enkodovanje, browser je ne bi izvršio. Test proverava da u prikazima nema inline skripti, a u browseru je provereno da Chart.js i Cytoscape rade bez ijednog CSP prekršaja. `'unsafe-inline'` je dozvoljen samo za stilove, koji ne mogu da izvrše kod.
+
+**Šta se dešava kada nema interneta?** Posle 10 uzastopnih mrežnih grešaka provera prestaje da šalje upite. Preostali paketi su „neuspešno — upit nije poslat“, nikad „bez poznatih ranjivosti“. Pre popravke 1.000 komponenti je čekalo 510 s; sada 10.000 komponenti završi za oko 12 s.
+
+**Zašto nema korisničkih naloga?** Aplikacija je lokalna i sluša samo na `localhost` (provereno: `127.0.0.1` i `::1`), pa nije dostupna drugim uređajima u mreži. Nalozi bi dodali složenost bez stvarne koristi.
+
+**Šta nije pokriveno?** HTTP/E2E testovi (traže dodatni paket) i jedinstveni indeks na imenu projekta (traži migraciju). Oba su svesno ostavljena i zapisana kao ograničenja.

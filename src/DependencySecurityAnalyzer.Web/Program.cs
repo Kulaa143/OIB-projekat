@@ -12,6 +12,9 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Phase 8: do not announce the web server name ("Server: Kestrel") in every response.
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
+
 // ----- Dependency injection (services the application can ask for) -----
 
 builder.Services.AddControllersWithViews();
@@ -81,6 +84,15 @@ if (!app.Environment.IsDevelopment())
 
 // Friendly pages for 400/404/413 and similar responses without a body.
 app.UseStatusCodePagesWithReExecute("/Home/Status", "?code={0}");
+
+// Phase 8: security headers on every response, including error pages and static files.
+// It runs AFTER the error handlers: the exception handler clears all headers and then re-executes
+// the request for /Home/Error, which passes through this middleware again.
+app.Use(async (context, next) =>
+{
+    SecurityHeaders.Apply(context.Response.Headers);
+    await next();
+});
 
 app.UseHttpsRedirection();
 
